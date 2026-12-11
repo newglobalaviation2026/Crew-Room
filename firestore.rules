@@ -1,0 +1,72 @@
+// STANDALONE reference rules for a NEW project only.
+// For e-project-aviation, MERGE the functions and matches inside the existing
+// /databases/{database}/documents block; preserve other apps' rules.
+// Broad wildcard grants are OR'ed with these matches and MUST NOT grant access
+// to these three collections. Test the merged rules before publishing.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function crewSignedIn() { return request.auth != null; }
+    function crewProfile() {
+      return get(/databases/$(database)/documents/skyopsCrewProfiles/$(request.auth.uid)).data;
+    }
+    function crewActive() {
+      return crewSignedIn() &&
+        exists(/databases/$(database)/documents/skyopsCrewProfiles/$(request.auth.uid)) &&
+        crewProfile().active == true;
+    }
+    function crewSuper() { return crewActive() && crewProfile().role == 'superadmin'; }
+    function crewAdmin() { return crewActive() && crewProfile().role in ['admin','superadmin']; }
+    function crewValidProfile() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['name','email','rank','position','requestedPosition','rule','role','active'])
+        && d.keys().hasAll(['name','email','rank','position','rule','role','active'])
+        && d.name is string && d.name.size() <= 120 && d.email is string
+        && d.rank is string && d.position is string && d.position != '*'
+        && d.rule in ['Member','Key Person'] && d.role in ['user','admin'] && d.active is bool
+        && (!('requestedPosition' in d) || d.requestedPosition is string);
+    }
+    match /skyopsCrewProfiles/{uid} {
+      allow get: if crewSignedIn() && (request.auth.uid == uid || crewAdmin());
+      allow list: if crewAdmin();
+      allow create: if crewValidProfile() && (
+        (crewSignedIn() && request.auth.uid == uid && request.resource.data.email == request.auth.token.email
+         && request.resource.data.role == 'user' && request.resource.data.active == false
+         && request.resource.data.position == 'Pending' && request.resource.data.rule == 'Member')
+        || (crewAdmin() && request.auth.uid != uid && (crewSuper() || request.resource.data.role == 'user'))
+      );
+      allow update: if crewAdmin() && request.auth.uid != uid && crewValidProfile()
+        && resource.data.role != 'superadmin'
+        && request.resource.data.email == resource.data.email
+        && (crewSuper() || (resource.data.role == 'user' && request.resource.data.role == 'user'));
+      allow delete: if false;
+    }
+    match /skyopsCrewMenus/{id} {
+      allow read: if crewAdmin() || (crewActive() &&
+        ('*' in resource.data.allowed || crewProfile().position in resource.data.allowed));
+      allow create, update: if crewAdmin() &&
+        request.resource.data.keys().hasOnly(['id','name','image_url','url','is_submenu','parent_id','access_positions','allowed','order','is_hidden'])
+        && request.resource.data.allowed is list && request.resource.data.allowed.size() > 0
+        && request.resource.data.name is string && request.resource.data.parent_id is string
+        && request.resource.data.id is string && request.resource.data.is_hidden is bool
+        && (request.resource.data.is_hidden == false
+          ? request.resource.data.allowed == ['*']
+          : !('*' in request.resource.data.allowed));
+      allow delete: if crewAdmin();
+    }
+    match /skyopsCrewSettings/{setting} {
+      allow get: if setting in ['branding','positions'];
+      allow list: if false;
+      allow create, update: if (setting == 'branding' && crewSuper() &&
+        request.resource.data.keys().hasOnly(['company','title','subtitle','tagline','pwaName','pwaShort','accent','accent2','bg','panel','logo','icon','ranks'])
+        && request.resource.data.company is string && request.resource.data.title is string
+        && request.resource.data.ranks is list && request.resource.data.logo is string
+        && request.resource.data.icon is string && request.resource.data.logo.size() <= 340000
+        && request.resource.data.icon.size() <= 340000)
+        || (setting == 'positions' && crewAdmin() &&
+          request.resource.data.keys().hasOnly(['items']) && request.resource.data.items is list
+          && request.resource.data.items.size() <= 200 && !('*' in request.resource.data.items));
+      allow delete: if false;
+    }
+  }
+}

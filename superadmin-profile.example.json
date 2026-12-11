@@ -1,0 +1,9 @@
+{
+  "name": "Portal Super Administrator",
+  "email": "GANTI-DENGAN-EMAIL-SUPERADMIN-YANG-TERDAFTAR",
+  "role": "superadmin",
+  "active": true,
+  "rank": "-",
+  "position": "All",
+  "rule": "Key Person"
+}
