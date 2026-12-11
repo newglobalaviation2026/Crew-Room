@@ -98,8 +98,8 @@
        <p class="text-slate-400 text-center text-sm mb-8" id="login-tagline">Excellence Beyond Horizons</p>
        <form id="login-form" class="space-y-4">
         <div>
-            <label class="text-slate-300 text-sm font-semibold block mb-2">Email</label> 
-            <input id="login-user" type="email" required class="w-full bg-slate-800/40 border border-slate-700/50 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:bg-slate-800/60 transition" placeholder="name@company.com">
+            <label class="text-slate-300 text-sm font-semibold block mb-2">Email / Username</label> 
+            <input id="login-user" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required class="w-full bg-slate-800/40 border border-slate-700/50 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:bg-slate-800/60 transition" placeholder="Email or username">
         </div>
         <div>
             <label class="text-slate-300 text-sm font-semibold block mb-2">Password</label> 
@@ -124,7 +124,7 @@
      <!-- Tampilan Forgot Password -->
      <div id="view-forgot" class="hidden">
        <h2 class="text-white text-center font-bold text-xl mb-2">Reset Password</h2>
-       <p class="text-slate-400 text-center text-sm mb-6" id="forgot-desc">A secure reset link will be sent to your email.</p>
+       <p class="text-slate-400 text-center text-sm mb-6" id="forgot-desc">A secure reset link will be sent to your registered email. For the dedicated superadmin username, contact the Firebase project owner for account recovery.</p>
        
        <!-- Step 1: Input Email -->
        <form id="forgot-form-step1" class="space-y-4">
@@ -462,6 +462,8 @@
   const app = initializeApp(firebaseConfig);
   const db = getFirestore(app);
   const auth = getAuth(app);
+  // Reserved, project-specific Firebase Authentication identifier for the bootstrap administrator.
+  const superAdminLoginEmail = "superadmin@crew-room."+firebaseConfig.projectId+".invalid";
   const menusRef = collection(db, "skyopsCrewMenus");
   const usersRef = collection(db, "skyopsCrewProfiles");
   const brandRef = doc(db,"skyopsCrewSettings","branding");
@@ -814,13 +816,14 @@
   function message(id,msg,ok=false){const el=byId(id);el.textContent=msg;el.className='text-sm p-3 rounded-lg '+(ok?'bg-green-500/20 text-green-300':'bg-red-500/20 text-red-300');}
   byId('forgot-form-step1').onsubmit=async e=>{
     e.preventDefault();const btn=byId('btn-forgot-step1');btn.disabled=true;
-    try {await sendPasswordResetEmail(auth,byId('f-email-reset').value.trim());message('forgot-msg-1','If this account exists, a password reset email has been requested. Check your inbox and spam.',true);}catch(err){message('forgot-msg-1','Unable to send reset email. Check email format or try again.');}finally{btn.disabled=false;}
+    try {const email=byId('f-email-reset').value.trim().toLowerCase();if(email===superAdminLoginEmail){message('forgot-msg-1','This dedicated administrator account is managed by the Firebase project owner. Contact the project owner for recovery.');return;}await sendPasswordResetEmail(auth,email);message('forgot-msg-1','If this account exists, a password reset email has been requested. Check your inbox and spam.',true);}catch(err){message('forgot-msg-1','Unable to send reset email. Check email format or try again.');}finally{btn.disabled=false;}
   };
   byId('register-form').onsubmit=async e=>{
     e.preventDefault();const btn=byId('btn-register-submit');btn.disabled=true;registering=true;
     let created=null;
     try {
       const email=byId('r-email').value.trim().toLowerCase(),pass=byId('r-pass').value;
+      if(email===superAdminLoginEmail){message('r-form-msg','This account is reserved for the portal administrator.');return;}
       if(auth.currentUser)await signOut(auth);created=(await createUserWithEmailAndPassword(auth,email,pass)).user;
       await setDoc(doc(usersRef,created.uid),{name:byId('r-name').value.trim(),email,rank:byId('r-rank').value,position:'Pending',requestedPosition:byId('r-pos').value,rule:'Member',role:'user',active:false});
       await signOut(auth);registering=false;byId('register-form').reset();byId('btn-go-login').click();message('login-error','Registration successful. Wait for administrator approval.',true);
@@ -828,8 +831,8 @@
   };
   byId('login-form').onsubmit=async e=>{
     e.preventDefault();const btn=e.target.querySelector('button[type=submit]');btn.disabled=true;
-    try{const email=byId('login-user').value.trim().toLowerCase();byId('login-error').classList.add('hidden');await signInWithEmailAndPassword(auth,email,byId('login-pass').value);}
-    catch(err){message('login-error','Login failed. Check your email and password.');}finally{btn.disabled=false;}
+    try{const identifier=byId('login-user').value.trim().toLowerCase();const email=identifier==='superadmin'?superAdminLoginEmail:identifier;byId('login-error').classList.add('hidden');await signInWithEmailAndPassword(auth,email,byId('login-pass').value);}
+    catch(err){message('login-error','Login failed. Check your email/username and password.');}finally{btn.disabled=false;}
   };
 
   function showAppDashboard() {

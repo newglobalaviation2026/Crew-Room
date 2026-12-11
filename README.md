@@ -23,11 +23,11 @@ Tidak ada data Transwisata maupun password admin lama yang dimigrasikan.
 6. Koleksi portal baru: `skyopsCrewProfiles`, `skyopsCrewMenus`, `skyopsCrewSettings`. Koleksi aplikasi lain tidak digunakan oleh kode ini.
 
 ## 2. Membuat Super Admin pertama (satu kali)
-1. Di Authentication > Users > Add user, buat akun email Super Admin menggunakan email yang Capt miliki dan password pilihan Capt. Jika email sudah terdaftar di Global Aviation, gunakan akun tersebut, tanpa membuat ulang.
+1. Di Authentication > Users > Add user, buat akun internal khusus dengan identifier `superadmin@crew-room.e-project-aviation.invalid` dan password pilihan pemilik. Untuk project baru, ganti segmen `e-project-aviation` dengan project ID yang tertera di config.js. Jangan gunakan identifier ini untuk registrasi publik.
 2. Salin UID akun dari Authentication.
 3. Di Firestore Database, buat collection `skyopsCrewProfiles`, document ID = UID tersebut. Jika akun sebelumnya sudah membuka portal dan memiliki profil Pending, edit dokumen yang sama.
 4. Isi field sesuai superadmin-profile.example.json (email harus sama dengan Authentication; active adalah boolean true; role adalah string superadmin). Isi nama dan posisi sesuai kebutuhan.
-5. Login di portal dengan email dan password tadi. Tombol Settings muncul untuk role superadmin.
+5. Login di portal dengan username `superadmin` dan password tadi. Tombol Settings muncul untuk role superadmin. Akun internal .invalid tidak memiliki inbox; pemulihan dilakukan oleh pemilik project melalui Firebase Console/admin backend, bukan reset email.
 Tidak ada password default, tidak ada password di Firestore, dan role superadmin hanya dibuat lewat Console/administrator backend tepercaya.
 
 ## 3. Hosting / instalasi
@@ -67,7 +67,7 @@ Jangan menaruh service account key atau password ke config.js.
 - Uji integrasi online dan rules belum dijalankan: lingkungan kerja tidak memiliki browser lokal yang berfungsi dan belum tersambung ke layanan Firebase project.
 - Uji dengan tiga akun berbeda: Super Admin, Admin, User; pastikan akun Pending diblokir, user tidak dapat membaca menu yang tidak diotorisasi, user tidak dapat menulis profil/branding, Admin tidak dapat mengubah role admin/superadmin, reset password dikirim, dan menu di perangkat berbeda sinkron. Uji menginstal PWA pada desktop dan HP.
 - Periksa aturan akses untuk ketiga koleksi portal beserta rules milik aplikasi lain sebelum mempublikasikan rules gabungan.
-- Tidak ada perubahan pada rules atau akun live. Paket ini belum dipublish.
+- Global Aviation Crew Room: source telah diunggah dan rules portal telah digabungkan dengan rules project pada 11 Desember 2026. Uji akun Super Admin dan hak akses masih diperlukan.
 
 Referensi dokumentasi:
 - https://firebase.google.com/docs/auth/web/password-auth
