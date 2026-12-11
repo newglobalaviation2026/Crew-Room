@@ -245,10 +245,12 @@
      </div>
      <form id="menu-form" class="p-5 sm:p-6 space-y-4 overflow-y-auto custom-scrollbar">
       <div><label class="text-slate-300 text-sm font-semibold block mb-1">Menu Name</label> <input id="f-name" type="text" required class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-4 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:bg-slate-800/70 transition" placeholder="e.g. Flight Schedule"></div>
-      <div><label class="text-slate-300 text-sm font-semibold block mb-1">Image URL</label>
+      <div><label for="f-image" class="text-slate-300 text-sm font-semibold block mb-1">Upload Image</label>
        <div id="img-preview-wrap" class="hidden mb-2">
-        <img id="img-preview" class="w-full h-24 sm:h-32 object-contain rounded-xl">
-       </div><input id="f-image" type="text" class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-4 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:bg-slate-800/70 transition" placeholder="https://drive.google.com/file/d/.../view">
+        <img id="img-preview" alt="Menu image preview" class="w-full h-24 sm:h-32 object-contain rounded-xl">
+       </div>
+       <input id="f-image" type="file" accept="image/png,image/jpeg,image/webp" class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-3 py-2.5 text-xs text-slate-300 file:mr-2 file:rounded-md file:border-0 file:bg-slate-700 file:px-3 file:py-2 file:text-white focus:outline-none focus:border-cyan-500 transition">
+       <div class="flex items-center justify-between gap-2 mt-1"><p id="menu-image-status" role="status" class="text-xs text-slate-400">PNG, JPG or WebP · optional</p><button type="button" id="remove-menu-image" class="hidden shrink-0 text-xs text-red-300 underline">Remove image</button></div>
       </div>
       <div><label class="text-slate-300 text-sm font-semibold block mb-1">Link URL</label> <input id="f-url" type="url" class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-4 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:bg-slate-800/70 transition" placeholder="https://example.com"></div>
       <div><label class="text-slate-300 text-sm font-semibold block mb-1">Parent Menu (optional)</label> <select id="f-parent" class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-cyan-500 focus:bg-slate-800/70 transition"> <option value="">— None (Main Menu) —</option> </select></div>
@@ -508,10 +510,10 @@
     ctx.drawImage(img,(size-img.width*scale)/2,(size-img.height*scale)/2,img.width*scale,img.height*scale);
     return await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('Image conversion failed')),'image/png'));
   }
-  async function fileData(file){const url=URL.createObjectURL(file);try{
-    for(const size of [512,448,384,320,256,192]){
+  async function fileData(file,sizes=[512,448,384,320,256,192],maxBytes=250000){const url=URL.createObjectURL(file);try{
+    for(const size of sizes){
       const blob=await resizeImage(url,size);
-      if(blob.size<=250000)return await new Promise((r,j)=>{const reader=new FileReader();reader.onload=()=>r(reader.result);reader.onerror=j;reader.readAsDataURL(blob);});
+      if(blob.size<=maxBytes)return await new Promise((r,j)=>{const reader=new FileReader();reader.onload=()=>r(reader.result);reader.onerror=j;reader.readAsDataURL(blob);});
     }
     throw Error('Unable to compress this image. Please choose another PNG, JPG or WebP image.');
   }finally{URL.revokeObjectURL(url);}}
@@ -539,7 +541,7 @@
   let allMenus = [];
   let allUsers = [];
   let editingItem = null;
-  let imageUrl = '';
+  let imageUrl = '', menuImageToken=0, menuImageBusy=false, menuImageError=false, menuSaving=false;
   let currentView = 'login';
   let userBeingEdited = null;
 
@@ -679,13 +681,21 @@
     return httpUrl(url);
   }
 
-  function getSrcFromImgTag(str) {
-    if (!str) return '';
-    if (str.startsWith('<img')) {
-      const match = str.match(/src=["'](.*?)["']/);
-      return match ? match[1] : '';
-    }
-    return str;
+  function menuImageSrc(value) {
+    if(typeof value!=='string'||!value)return '';
+    if(value.startsWith('<img')){const match=value.match(/src=["'](.*?)["']/);value=match?match[1]:'';}
+    return value.length<=340000&&/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(value)?value:httpUrl(value);
+  }
+  function refreshMenuImageStatus(text,isError=false){
+    const src=menuImageSrc(imageUrl),preview=byId('img-preview');
+    if(src)preview.src=src;else preview.removeAttribute('src');
+    byId('img-preview-wrap').classList.toggle('hidden',!src);
+    byId('remove-menu-image').classList.toggle('hidden',!imageUrl&&!menuImageBusy&&!menuImageError);
+    byId('menu-image-status').textContent=text;
+    byId('menu-image-status').style.color=isError?'#fca5a5':'';
+    byId('btn-submit').disabled=menuSaving||menuImageBusy||menuImageError;
+    byId('f-image').disabled=menuSaving;
+    byId('remove-menu-image').disabled=menuSaving;
   }
 
   let currentConfirmCallback = null;
@@ -1123,11 +1133,11 @@
       }
       
       const subCount = allMenus.filter(s => s.parent_id === menu.id).length;
-      const isImgTag = menu.image_url && menu.image_url.includes('<img');
+      const imageSrc = menuImageSrc(menu.image_url);
       let imgHtml;
       
-      if (httpUrl(menu.image_url)) {
-          imgHtml = `<img src="${esc(menu.image_url)}" alt="${esc(menu.name)}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" onerror="this.style.background='#334155';">`;
+      if (imageSrc) {
+          imgHtml = `<img src="${esc(imageSrc)}" alt="${esc(menu.name)}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" onerror="this.style.background='#334155';">`;
       } else {
           imgHtml = `<i data-lucide="folder" class="w-12 h-12 text-slate-400 group-hover:text-cyan-400 group-hover:scale-110 transition-all duration-300"></i>`;
       }
@@ -1180,12 +1190,11 @@
         .filter(s => checkAccess(s, true));
         
     grid.innerHTML = subs.map(s => {
-      const hasImg = s.image_url && s.image_url.length > 0;
-      const isImgTag = hasImg && s.image_url.includes('<img');
+      const imageSrc = menuImageSrc(s.image_url);
       let renderImg;
       
-      if (httpUrl(s.image_url)) {
-          renderImg = `<img src="${esc(s.image_url)}" alt="${esc(s.name)}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" onerror="this.style.background='#475569';">`;
+      if (imageSrc) {
+          renderImg = `<img src="${esc(imageSrc)}" alt="${esc(s.name)}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" onerror="this.style.background='#475569';">`;
       } else {
           renderImg = `<i data-lucide="file" class="w-12 h-12 text-slate-400 group-hover:text-cyan-400 group-hover:scale-110 transition-all duration-300"></i>`;
       }
@@ -1237,12 +1246,12 @@
   function openModal(edit = null) {
     history.pushState({ view: 'modal_menu' }, '');
     editingItem = edit;
-    imageUrl = edit?.image_url || '';
+    imageUrl = edit?.image_url || '';menuImageToken++;menuImageBusy=false;menuImageError=false;menuSaving=false;
     
     document.getElementById('modal-title').textContent = edit ? 'Edit Menu' : 'Add Menu';
     document.getElementById('f-name').value = edit?.name || '';
     document.getElementById('f-url').value = edit?.url || '';
-    document.getElementById('f-image').value = edit?.image_url || '';
+    document.getElementById('f-image').value = '';
     document.getElementById('f-order').value = edit && edit.order !== undefined ? edit.order : allMenus.length + 1;
     
     const accessPos = edit?.access_positions;
@@ -1259,12 +1268,7 @@
     document.getElementById('btn-duplicate').classList.toggle('hidden', !edit);
     document.getElementById('form-msg').classList.add('hidden');
 
-    if (imageUrl) {
-      document.getElementById('img-preview').src = getSrcFromImgTag(imageUrl);
-      document.getElementById('img-preview-wrap').classList.remove('hidden');
-    } else {
-      document.getElementById('img-preview-wrap').classList.add('hidden');
-    }
+    refreshMenuImageStatus(imageUrl?'Current image retained. Choose a file to replace it.':'PNG, JPG or WebP · optional');
 
     const sel = document.getElementById('f-parent');
     let optionsHtml = '<option value="">— None (Main Menu) —</option>';
@@ -1289,26 +1293,35 @@
   document.getElementById('modal-close').onclick = () => history.back();
   document.getElementById('modal').onclick = (e) => { if (e.target === e.currentTarget) history.back(); };
 
-  document.getElementById('f-image').onchange = (e) => {
-    const url = e.target.value.trim();
-    if (!url) {
-      document.getElementById('img-preview-wrap').classList.add('hidden');
-      imageUrl = ''; return;
+  byId('f-image').onchange=async e=>{
+    const file=e.target.files[0];if(!file||menuSaving)return;
+    const token=++menuImageToken;menuImageBusy=true;menuImageError=false;
+    refreshMenuImageStatus('Processing image…');
+    try{
+      const data=await fileData(file,[384,320,256,192,128],100000);
+      if(token!==menuImageToken)return;
+      imageUrl=data;menuImageBusy=false;
+      refreshMenuImageStatus('Image ready. Click Save to apply.');
+    }catch(err){
+      if(token!==menuImageToken)return;
+      menuImageBusy=false;menuImageError=true;e.target.value='';
+      refreshMenuImageStatus('Unable to load image. Choose another file or remove image.',true);
     }
-    imageUrl = convertGoogleDriveUrl(url);
-    document.getElementById('f-image').value = imageUrl;
-    document.getElementById('img-preview').src = getSrcFromImgTag(imageUrl);
-    document.getElementById('img-preview-wrap').classList.remove('hidden');
+  };
+  byId('remove-menu-image').onclick=()=>{
+    if(menuSaving)return;
+    menuImageToken++;menuImageBusy=false;menuImageError=false;imageUrl='';byId('f-image').value='';
+    refreshMenuImageStatus('No image. Save to apply.');
   };
 
   document.getElementById('menu-form').onsubmit = async (e) => {
       e.preventDefault();
+      if(!isAdmin||menuImageBusy||menuImageError||menuSaving)return;
       const btn = document.getElementById('btn-submit');
       btn.disabled = true; btn.innerHTML = '<span class="animate-pulse">Saving...</span>';
 
       const name = document.getElementById('f-name').value.trim();
       const rawUrl = byId('f-url').value.trim(); const url = httpUrl(rawUrl); if(rawUrl&&!url){showFormMsg('Use an HTTP or HTTPS link.',true);btn.disabled=false;btn.textContent='Save';return;}
-      const imgUrl = document.getElementById('f-image').value.trim();
       const parentId = document.getElementById('f-parent').value;
       const orderVal = parseInt(document.getElementById('f-order').value) || 0;
       
@@ -1316,7 +1329,7 @@
       const isHidden = document.getElementById('f-visibility').value === 'restricted';
       if (isHidden) accessPos = getSelectedAccessPositions();
 
-      const finalImageUrl = convertGoogleDriveUrl(imgUrl);
+      const finalImageUrl = imageUrl;
 
       if(isHidden&&!accessPos.length){showFormMsg('Select at least one position.',true);btn.disabled=false;btn.textContent='Save';return;}
       const ancestors=new Set();let cursor=parentId;
@@ -1327,15 +1340,12 @@
         access_positions: accessPos, allowed: isHidden ? accessPos : ['*'], order: orderVal, is_hidden: isHidden
       };
 
+      if(!editingItem&&allMenus.length>=999){showFormMsg('Maximum 999 menus reached.',true);btn.disabled=false;btn.textContent='Save';return;}
+      menuSaving=true;byId('f-image').disabled=true;byId('remove-menu-image').disabled=true;
       let result;
       if (editingItem) {
         result = await window.dataSdk.update({ ...editingItem, ...record });
       } else {
-        if (allMenus.length >= 999) {
-          showFormMsg('Maximum 999 menus reached.', true);
-          btn.disabled = false; btn.innerHTML = '<i data-lucide="check" class="w-4 h-4"></i> Save';
-          lucide.createIcons(); return;
-        }
         result = await window.dataSdk.create(record);
       }
 
@@ -1344,7 +1354,7 @@
       } else {
         showFormMsg('Failed to save. Try again.', true);
       }
-      btn.disabled = false; btn.innerHTML = '<i data-lucide="check" class="w-4 h-4"></i> Save';
+      menuSaving=false;byId('f-image').disabled=false;byId('remove-menu-image').disabled=false;btn.disabled = false; btn.innerHTML = '<i data-lucide="check" class="w-4 h-4"></i> Save';
       lucide.createIcons();
   };
 
