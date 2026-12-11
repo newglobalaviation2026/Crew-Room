@@ -1,0 +1,1668 @@
+<!doctype html>
+<html class="h-full">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0a0e27">
+  <title>Ecrew - Crew Room</title>
+  <link rel="icon" href="https://lh3.googleusercontent.com/d/1GWPrQyyUlkH3BDF7E7nSHPGIaaxbsmxj" type="image/png">
+  <link rel="apple-touch-icon" href="https://lh3.googleusercontent.com/d/1GWPrQyyUlkH3BDF7E7nSHPGIaaxbsmxj">
+  <link id="pwa-manifest" rel="manifest">
+
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&family=Lora:wght@400;600&display=swap" rel="stylesheet">
+
+  <style>
+    * { font-family: 'Poppins', sans-serif; }
+    body { background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 50%, #0f1629 100%); box-sizing: border-box; }
+    
+    .menu-card {
+      transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+      border: 1px solid rgba(255,255,255,0.05);
+    }
+    .menu-card:hover {
+      transform: translateY(-5px) scale(1.02);
+      box-shadow: 0 15px 35px rgba(6, 182, 212, 0.15), 0 0 25px rgba(6, 182, 212, 0.1);
+      border: 1px solid rgba(6, 182, 212, 0.3);
+    }
+    
+    .fade-in { animation: fadeIn 0.6s ease-out forwards; opacity: 0; }
+    @keyframes fadeIn { to { opacity: 1; } }
+    
+    .slide-up { animation: slideUp 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+    @keyframes slideUp { from { opacity:0; transform: translateY(30px); } to { opacity:1; transform: translateY(0); } }
+    
+    .modal-overlay { background: rgba(0,0,0,0.7); backdrop-filter: blur(8px); }
+    .submenu-panel { animation: expandDown 0.3s ease forwards; }
+    @keyframes expandDown { from { opacity:0; max-height:0; } to { opacity:1; max-height:800px; } }
+    
+    .glow-border {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.2), rgba(59, 130, 246, 0.2));
+      border: 1px solid rgba(6, 182, 212, 0.3);
+    }
+    
+    .premium-gradient { background: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%); }
+    .text-gradient {
+      background: linear-gradient(135deg, #06b6d4, #3b82f6);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    
+    .smooth-button { transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); position: relative; overflow: hidden; }
+    .smooth-button:hover { transform: translateY(-2px); box-shadow: 0 10px 30px rgba(6, 182, 212, 0.3); }
+    .smooth-button:active { transform: translateY(0); }
+    
+    .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.05); border-radius: 10px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(6, 182, 212, 0.5); border-radius: 10px; }
+  </style>
+</head>
+<body class="h-full">
+
+  <!-- Loading Awal -->
+  <div id="loading-screen" class="h-full w-full flex flex-col items-center justify-center p-4">
+    <div class="w-16 h-16 rounded-2xl flex items-center justify-center shadow-2xl shadow-cyan-500/20 mb-4 animate-pulse">
+        <img src="https://lh3.googleusercontent.com/d/1GWPrQyyUlkH3BDF7E7nSHPGIaaxbsmxj" alt="Ecrew Logo" class="w-full h-full object-contain rounded-2xl">
+    </div>
+    <p class="text-cyan-400 font-semibold animate-pulse" id="loading-text">Memuat Sistem...</p>
+  </div>
+
+  <!-- Login Screen -->
+  <div id="login-screen" class="hidden h-full w-full flex items-center justify-center p-4 overflow-y-auto">
+   <div class="w-full max-w-md my-auto py-8">
+    <div class="glow-border rounded-3xl p-8 relative">
+     <div class="absolute inset-0 bg-gradient-to-br from-slate-900/80 to-slate-900/60 rounded-3xl -z-10"></div>
+     <div class="flex items-center justify-center gap-4 mb-8">
+      <div class="w-14 h-14 rounded-2xl flex items-center justify-center shadow-2xl shadow-cyan-500/20">
+          <img src="https://lh3.googleusercontent.com/d/1GWPrQyyUlkH3BDF7E7nSHPGIaaxbsmxj" alt="Ecrew Logo" class="w-full h-full object-contain rounded-2xl">
+      </div>
+      <h1 class="text-white font-bold text-3xl text-gradient">Ecrew</h1>
+     </div>
+     
+     <!-- Tampilan Form Login -->
+     <div id="view-login">
+       <h2 class="text-white text-center font-semibold text-xl mb-2">Crew Room</h2>
+       <p class="text-slate-400 text-center text-sm mb-8">Access your flight operations portal</p>
+       <form id="login-form" class="space-y-4">
+        <div>
+            <label class="text-slate-300 text-sm font-semibold block mb-2">Email / Username</label> 
+            <input id="login-user" type="text" required class="w-full bg-slate-800/40 border border-slate-700/50 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:bg-slate-800/60 transition" placeholder="email@ecrew.com atau admin">
+        </div>
+        <div>
+            <label class="text-slate-300 text-sm font-semibold block mb-2">Password</label> 
+            <div class="relative">
+                <input id="login-pass" type="password" required class="w-full bg-slate-800/40 border border-slate-700/50 rounded-xl px-4 py-3 pr-12 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:bg-slate-800/60 transition" placeholder="Enter password">
+                <button type="button" id="toggle-login-pass" class="absolute inset-y-0 right-0 flex items-center pr-4 text-slate-400 hover:text-cyan-400 transition" tabindex="-1">
+                    <i data-lucide="eye" id="eye-icon-login" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="flex justify-end mt-2">
+                <button type="button" id="btn-go-forgot" class="text-cyan-400 text-xs font-medium hover:text-cyan-300 transition">Forgot Password?</button>
+            </div>
+        </div>
+        <div id="login-error" class="hidden bg-red-500/10 border border-red-500/30 text-red-300 text-sm p-3 rounded-lg"></div>
+        <button type="submit" class="w-full premium-gradient text-white font-bold py-3 rounded-xl transition smooth-button shadow-xl shadow-cyan-500/20 mt-2">Login</button>
+       </form>
+       <div class="mt-6 text-center">
+          <p class="text-slate-400 text-sm">Don't have an account? <button id="btn-go-register" type="button" class="text-cyan-400 font-semibold hover:text-cyan-300 transition">Register Here</button></p>
+       </div>
+     </div>
+
+     <!-- Tampilan Forgot Password -->
+     <div id="view-forgot" class="hidden">
+       <h2 class="text-white text-center font-bold text-xl mb-2">Reset Password</h2>
+       <p class="text-slate-400 text-center text-sm mb-6" id="forgot-desc">Verify your account to reset password</p>
+       
+       <!-- Step 1: Input Email -->
+       <form id="forgot-form-step1" class="space-y-4">
+        <div>
+            <label class="text-slate-300 text-sm font-semibold block mb-2">Email / Username</label> 
+            <input id="f-email-reset" type="text" required class="w-full bg-slate-800/40 border border-slate-700/50 rounded-xl px-4 py-3 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:bg-slate-800/60 transition" placeholder="Enter your registered email">
+        </div>
+        <div id="forgot-msg-1" class="hidden text-center text-sm py-2 px-3 rounded-lg"></div>
+        <button type="submit" id="btn-forgot-step1" class="w-full premium-gradient text-white font-bold py-3 rounded-xl transition smooth-button shadow-xl shadow-cyan-500/20 mt-2">Find Account</button>
+       </form>
+
+       <!-- Step 2: Input New Password (Sembunyi dulu) -->
+       <form id="forgot-form-step2" class="space-y-4 hidden">
+        <div>
+            <label class="text-slate-300 text-sm font-semibold block mb-2">New Password</label> 
+            <div class="relative">
+                <input id="f-new-pass" type="password" required class="w-full bg-slate-800/40 border border-slate-700/50 rounded-xl px-4 py-3 pr-12 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:bg-slate-800/60 transition" placeholder="Enter new password">
+                <button type="button" id="toggle-forgot-pass" class="absolute inset-y-0 right-0 flex items-center pr-4 text-slate-400 hover:text-cyan-400 transition" tabindex="-1">
+                    <i data-lucide="eye" id="eye-icon-forgot" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </div>
+        <div id="forgot-msg-2" class="hidden text-center text-sm py-2 px-3 rounded-lg"></div>
+        <button type="submit" id="btn-forgot-step2" class="w-full premium-gradient text-white font-bold py-3 rounded-xl transition smooth-button shadow-xl shadow-cyan-500/20 mt-2">Save New Password</button>
+       </form>
+
+       <div class="mt-6 text-center">
+          <button type="button" id="btn-forgot-back" class="text-slate-400 text-sm hover:text-white transition flex items-center justify-center gap-1 mx-auto">
+              <i data-lucide="arrow-left" class="w-4 h-4"></i> Back to Login
+          </button>
+       </div>
+     </div>
+
+     <!-- Tampilan Form Register -->
+     <div id="view-register" class="hidden">
+        <h2 class="text-white text-center font-bold text-xl mb-2">Welcome To ECrew-Crew Room</h2>
+        <p class="text-slate-400 text-center text-sm mb-6">Create your crew account</p>
+        <form id="register-form" class="space-y-4">
+            <div><label class="text-slate-300 text-xs font-semibold block mb-1">Full Name</label><input id="r-name" type="text" required class="w-full bg-slate-800/40 border border-slate-700/50 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-cyan-500 transition" placeholder="Budi Santoso"></div>
+            <div><label class="text-slate-300 text-xs font-semibold block mb-1">Email / Username</label><input id="r-email" type="text" required class="w-full bg-slate-800/40 border border-slate-700/50 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-cyan-500 transition" placeholder="budi@ecrew.com"></div>
+            <div><label class="text-slate-300 text-xs font-semibold block mb-1">Password</label><input id="r-pass" type="password" required class="w-full bg-slate-800/40 border border-slate-700/50 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-cyan-500 transition" placeholder="Create password"></div>
+            
+            <div>
+                <label class="text-slate-300 text-xs font-semibold block mb-1">Rank</label>
+                <select id="r-rank" class="w-full bg-slate-800/40 border border-slate-700/50 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-cyan-500 transition text-sm">
+                    <option value="Captain">Captain</option>
+                    <option value="First Officer">First Officer</option>
+                    <option value="CS">CS</option>
+                    <option value="FOO">FOO</option>
+                    <option value="HLO">HLO</option>
+                    <option value="Flight Support">Flight Support</option>
+                    <option value="-">None</option>
+                </select>
+            </div>
+            
+            <div>
+                <label class="text-slate-300 text-xs font-semibold block mb-1">Position</label>
+                <select id="r-pos" class="w-full bg-slate-800/40 border border-slate-700/50 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-cyan-500 transition text-sm"></select>
+            </div>
+
+            <div id="r-form-msg" class="hidden text-center text-sm py-2 px-3 rounded-lg"></div>
+            <button type="submit" id="btn-register-submit" class="w-full premium-gradient text-white font-bold py-3 rounded-xl transition smooth-button shadow-xl shadow-cyan-500/20 mt-2">Register</button>
+        </form>
+        <div class="mt-4 text-center">
+            <p class="text-slate-400 text-sm">Already have an account? <button type="button" id="btn-go-login" class="text-cyan-400 font-semibold hover:text-cyan-300 transition">Login Here</button></p>
+        </div>
+     </div>
+
+     <div class="text-slate-400 text-xs mt-8 p-4 bg-slate-800/30 rounded-xl text-center border border-slate-700/30">
+      <p class="text-slate-300">Powered by <span class="text-cyan-400 font-semibold">SkyOps Solution</span> 2026</p>
+     </div>
+    </div>
+   </div>
+  </div>
+  
+  <div id="app" class="hidden h-full w-full overflow-auto">
+   <header class="bg-slate-900/60 backdrop-blur-xl border-b border-slate-700/40 px-4 sm:px-6 py-4 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto flex items-center justify-between w-full">
+     <div class="flex items-center gap-3 sm:gap-4 flex-1">
+      <button id="btn-back" class="hidden text-slate-300 hover:text-white transition hover:scale-110 p-1"><i data-lucide="arrow-left" class="w-5 h-5"></i></button>
+      <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl flex items-center justify-center shadow-lg shadow-cyan-500/20 shrink-0">
+          <img src="https://lh3.googleusercontent.com/d/1GWPrQyyUlkH3BDF7E7nSHPGIaaxbsmxj" alt="Ecrew Logo" class="w-full h-full object-contain rounded-xl sm:rounded-2xl">
+      </div>
+      <div class="truncate pr-2">
+       <h1 id="dash-title" class="text-white font-bold text-base sm:text-lg tracking-tight truncate">Ecrew - Crew Room</h1>
+       <p id="dash-welcome" class="text-slate-400 text-[10px] sm:text-xs font-medium truncate">Welcome back!</p>
+      </div>
+     </div>
+     <div class="flex items-center gap-2 sm:gap-3 shrink-0 overflow-x-auto no-scrollbar">
+         <div id="admin-controls" class="hidden flex items-center gap-2 sm:gap-3">
+          <button id="btn-positions" class="flex items-center gap-1 sm:gap-2 bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 font-semibold px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl transition border border-emerald-500/30 smooth-button shrink-0" title="Manage Positions"> <i data-lucide="briefcase" class="w-4 h-4"></i> <span class="hidden md:inline">Positions</span> </button>
+          <button id="btn-users" class="flex items-center gap-1 sm:gap-2 bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 font-semibold px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl transition border border-indigo-500/30 smooth-button shrink-0" title="Manage Users"> <i data-lucide="users" class="w-4 h-4"></i> <span class="hidden md:inline">Users</span> </button>
+          <button id="btn-add" class="flex items-center gap-1 sm:gap-2 premium-gradient text-white font-semibold px-3 py-2 sm:px-5 sm:py-2.5 rounded-xl transition smooth-button shadow-lg shadow-cyan-500/20 shrink-0"> <i data-lucide="plus" class="w-4 h-4"></i> <span class="hidden md:inline">Add Menu</span> </button>
+         </div>
+         <button id="btn-logout" class="flex items-center gap-2 bg-slate-800/50 hover:bg-slate-700/50 text-slate-300 font-medium px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl transition border border-slate-700/30 smooth-button shrink-0" title="Logout"> <i data-lucide="log-out" class="w-4 h-4"></i> <span class="hidden md:inline">Logout</span> </button>
+     </div>
+    </div>
+   </header>
+   
+   <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
+    <div id="menu-grid" class="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3"></div>
+    <div id="empty-state" class="hidden text-center py-20 fade-in">
+     <div class="w-24 h-24 mx-auto rounded-3xl glow-border flex items-center justify-center mb-6"><i data-lucide="layout-grid" class="w-12 h-12 text-slate-600"></i></div>
+     <p class="text-slate-400 text-lg font-semibold">No menus yet</p>
+     <p class="text-slate-500 text-sm mt-2">Click "Add Menu" to get started</p>
+    </div>
+   </main>
+   
+   <div id="submenu-overlay" class="hidden fixed inset-0 z-40 bg-slate-900 flex flex-col">
+    <div class="bg-slate-800/80 border-b border-slate-700 px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between sticky top-0 gap-3 backdrop-blur-xl">
+     <div class="flex items-center gap-3 overflow-hidden">
+      <button id="submenu-back-btn" class="text-slate-300 hover:text-white flex items-center gap-1 bg-slate-700/50 hover:bg-slate-600/50 px-3 py-1.5 rounded-lg transition shrink-0"><i data-lucide="arrow-left" class="w-4 h-4"></i><span class="text-sm font-medium">Back</span></button>
+      <button id="submenu-dash-btn" class="text-slate-300 hover:text-cyan-400 flex items-center gap-1 bg-slate-700/50 hover:bg-slate-600/50 px-3 py-1.5 rounded-lg transition shrink-0"><i data-lucide="layout-grid" class="w-4 h-4"></i><span class="text-sm font-medium hidden sm:inline">Dashboard</span></button>
+      <div class="h-6 w-px bg-slate-600 mx-1 hidden sm:block"></div>
+      <h2 id="submenu-title" class="text-white font-bold text-lg sm:text-xl truncate"></h2>
+     </div>
+     <button id="submenu-close" class="text-slate-400 hover:text-white self-end sm:self-auto shrink-0"><i data-lucide="x" class="w-6 h-6"></i></button>
+    </div>
+    <main class="flex-1 overflow-auto px-4 sm:px-6 py-6 sm:py-8">
+     <div id="submenu-grid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3"></div>
+    </main>
+   </div>
+   
+   <!-- Menu Add/Edit Modal -->
+   <div id="modal" class="hidden fixed inset-0 z-50 modal-overlay flex items-center justify-center p-4">
+    <div class="bg-slate-900 rounded-3xl w-full max-w-md glow-border slide-up flex flex-col max-h-[95vh]">
+     <div class="p-5 sm:p-6 border-b border-slate-700/40 flex items-center justify-between shrink-0">
+      <h2 id="modal-title" class="text-white font-bold text-xl">Add Menu</h2><button id="modal-close" class="text-slate-400 hover:text-white transition hover:scale-110"><i data-lucide="x" class="w-5 h-5"></i></button>
+     </div>
+     <form id="menu-form" class="p-5 sm:p-6 space-y-4 overflow-y-auto custom-scrollbar">
+      <div><label class="text-slate-300 text-sm font-semibold block mb-1">Menu Name</label> <input id="f-name" type="text" required class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-4 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:bg-slate-800/70 transition" placeholder="e.g. Flight Schedule"></div>
+      <div><label class="text-slate-300 text-sm font-semibold block mb-1">Image URL</label>
+       <div id="img-preview-wrap" class="hidden mb-2">
+        <img id="img-preview" class="w-full h-24 sm:h-32 object-contain rounded-xl">
+       </div><input id="f-image" type="text" class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-4 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:bg-slate-800/70 transition" placeholder="https://drive.google.com/file/d/.../view">
+      </div>
+      <div><label class="text-slate-300 text-sm font-semibold block mb-1">Link URL</label> <input id="f-url" type="url" class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-4 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:bg-slate-800/70 transition" placeholder="https://example.com"></div>
+      <div><label class="text-slate-300 text-sm font-semibold block mb-1">Parent Menu (optional)</label> <select id="f-parent" class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-cyan-500 focus:bg-slate-800/70 transition"> <option value="">— None (Main Menu) —</option> </select></div>
+      <div><label class="text-slate-300 text-sm font-semibold block mb-1">Urutan Tampil (Angka)</label> <input id="f-order" type="number" class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-4 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:bg-slate-800/70 transition" placeholder="Contoh: 1, 2, 3..."></div>
+      
+      <div>
+          <label class="text-slate-300 text-sm font-semibold block mb-1">Visibilitas Menu</label>
+          <select id="f-visibility" class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-4 py-2.5 text-white focus:outline-none focus:border-cyan-500 focus:bg-slate-800/70 transition">
+              <option value="public">Tampil Semua (Unhide)</option>
+              <option value="restricted">Sembunyikan & Khususkan (Hide)</option>
+          </select>
+      </div>
+
+      <div id="access-section" class="hidden">
+        <label class="text-slate-300 text-sm font-semibold block mb-1 flex items-center justify-between mt-4">
+            <span>Pilih Posisi (Bisa Akses)</span>
+            <button type="button" id="btn-check-all" class="text-[10px] text-cyan-400 hover:text-cyan-300 px-2 py-0.5 border border-cyan-500/30 rounded transition">Pilih / Hapus Semua</button>
+        </label>
+         <div class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl p-3 max-h-40 overflow-y-auto custom-scrollbar flex flex-col gap-2" id="access-checkbox-container"></div>
+      </div>
+
+      <div class="flex gap-2 pt-2 shrink-0"><button type="submit" id="btn-submit" class="flex-1 premium-gradient text-white font-semibold py-3 rounded-xl transition smooth-button shadow-lg shadow-cyan-500/20 flex items-center justify-center gap-2 text-sm sm:text-base"> <i data-lucide="check" class="w-4 h-4"></i> Save </button> <button type="button" id="btn-duplicate" class="hidden bg-blue-500/20 text-blue-300 hover:bg-blue-500/30 font-semibold py-3 px-4 rounded-xl transition border border-blue-500/30 smooth-button" title="Duplicate this menu"> <i data-lucide="copy" class="w-4 h-4"></i> </button> <button type="button" id="btn-delete" class="hidden bg-red-500/20 text-red-300 hover:bg-red-500/30 font-semibold py-3 px-4 rounded-xl transition border border-red-500/30 smooth-button" title="Delete menu"> <i data-lucide="trash-2" class="w-4 h-4"></i> </button></div>
+      <div id="form-msg" class="hidden text-center text-sm py-2 px-3 rounded-lg shrink-0"></div>
+     </form>
+    </div>
+   </div>
+
+   <!-- Manage Positions Modal -->
+   <div id="positions-modal" class="hidden fixed inset-0 z-50 modal-overlay flex items-center justify-center p-4">
+    <div class="bg-slate-900 rounded-3xl w-full max-w-md glow-border slide-up flex flex-col max-h-[90vh]">
+     <div class="p-5 sm:p-6 border-b border-slate-700/40 flex items-center justify-between shrink-0">
+      <h2 class="text-white font-bold text-xl">Manage Positions</h2>
+      <button id="positions-modal-close" class="text-slate-400 hover:text-white transition hover:scale-110"><i data-lucide="x" class="w-5 h-5"></i></button>
+     </div>
+     <div class="p-5 sm:p-6 flex flex-col gap-4 overflow-y-auto custom-scrollbar">
+      
+      <form id="position-form" class="flex gap-2">
+          <input id="p-new-name" type="text" required class="flex-1 bg-slate-800/50 border border-slate-700/50 rounded-xl px-4 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 transition" placeholder="New Position Name">
+          <button type="submit" id="btn-add-pos" class="bg-cyan-500/20 text-cyan-300 hover:bg-cyan-500/30 px-4 py-2 rounded-xl transition font-semibold border border-cyan-500/30 smooth-button">Add</button>
+      </form>
+      
+      <div id="positions-list" class="space-y-2 max-h-[400px] overflow-y-auto custom-scrollbar pr-2 mt-2">
+          <!-- Rendered via JS -->
+      </div>
+     </div>
+    </div>
+   </div>
+
+   <!-- Manage Users Modal -->
+   <div id="users-modal" class="hidden fixed inset-0 z-50 modal-overlay flex items-center justify-center p-4">
+    <div class="bg-slate-900 rounded-3xl w-full max-w-4xl glow-border slide-up flex flex-col max-h-[95vh]">
+     <div class="p-5 sm:p-6 border-b border-slate-700/40 flex items-center justify-between shrink-0">
+      <h2 class="text-white font-bold text-xl">Manage Users</h2><button id="users-modal-close" class="text-slate-400 hover:text-white transition hover:scale-110"><i data-lucide="x" class="w-5 h-5"></i></button>
+     </div>
+     <div class="flex-1 overflow-y-auto custom-scrollbar p-5 sm:p-6 flex flex-col md:flex-row gap-6 md:gap-8">
+      
+      <div class="w-full md:w-[45%] shrink-0">
+       <h3 class="text-white font-semibold mb-4 text-lg">Add New User</h3>
+       <form id="user-form" class="space-y-3">
+        <div><label class="text-slate-300 text-xs font-semibold block mb-1">Full Name</label><input id="u-name" type="text" required class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-4 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:bg-slate-800/70 transition" placeholder="Budi Santoso"></div>
+        <div><label class="text-slate-300 text-xs font-semibold block mb-1">Email / Username</label><input id="u-email" type="text" required class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-4 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:bg-slate-800/70 transition" placeholder="budi@ecrew.com"></div>
+        <div><label class="text-slate-300 text-xs font-semibold block mb-1">Password</label><input id="u-pass" type="text" required class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-4 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:bg-slate-800/70 transition" placeholder="P@ssw0rd123"></div>
+        <div class="flex gap-3">
+         <div class="w-1/2"><label class="text-slate-300 text-xs font-semibold block mb-1">Rank</label>
+          <select id="u-rank" class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-2 py-2 text-white focus:outline-none focus:border-cyan-500 focus:bg-slate-800/70 transition text-sm">
+           <option value="Captain">Captain</option> <option value="First Officer">First Officer</option> <option value="CS">CS</option> <option value="FOO">FOO</option> <option value="HLO">HLO</option> <option value="Flight Support">Flight Support</option> <option value="-">None</option>
+          </select>
+         </div>
+         <div class="w-1/2"><label class="text-slate-300 text-xs font-semibold block mb-1">Role (Admin/User)</label>
+          <select id="u-role" class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-2 py-2 text-white focus:outline-none focus:border-cyan-500 focus:bg-slate-800/70 transition text-sm">
+           <option value="user">User</option> <option value="admin">Admin</option>
+          </select>
+         </div>
+        </div>
+        <div class="flex gap-3">
+            <div class="w-1/2"><label class="text-slate-300 text-xs font-semibold block mb-1">Rule</label>
+                <select id="u-rule" class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-2 py-2 text-white focus:outline-none focus:border-cyan-500 transition text-sm">
+                    <option value="Key Person">Key Person</option> <option value="Member">Member</option>
+                </select>
+            </div>
+            <div class="w-1/2"><label class="text-slate-300 text-xs font-semibold block mb-1">Position</label>
+                <select id="u-pos" class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-2 py-2 text-white focus:outline-none focus:border-cyan-500 transition text-sm"></select>
+            </div>
+        </div>
+        <div class="pt-2"><button type="submit" id="btn-user-submit" class="w-full premium-gradient text-white font-semibold py-2.5 rounded-xl transition smooth-button shadow-lg shadow-cyan-500/20 flex justify-center items-center gap-2"><i data-lucide="user-plus" class="w-4 h-4"></i> Add User</button></div>
+        <div id="u-form-msg" class="hidden text-center text-xs py-2 px-3 rounded-lg mt-1"></div>
+       </form>
+      </div>
+
+      <div class="w-full md:w-[55%] border-t md:border-t-0 md:border-l border-slate-700/50 pt-6 md:pt-0 md:pl-8 flex flex-col">
+       <h3 class="text-white font-semibold mb-4 text-lg flex items-center gap-2"><i data-lucide="book-open" class="w-5 h-5 text-cyan-400"></i> User Directory</h3>
+       <div id="users-list" class="flex-1 space-y-2 overflow-y-auto custom-scrollbar pr-2 min-h-[250px] max-h-[380px]"></div>
+      </div>
+
+     </div>
+    </div>
+   </div>
+   
+   <!-- Edit User Pop-up Modal -->
+   <div id="edit-user-modal" class="hidden fixed inset-0 z-[60] modal-overlay flex items-center justify-center p-4">
+    <div class="bg-slate-900 rounded-3xl w-full max-w-sm glow-border slide-up border border-cyan-500/30 max-h-[95vh] flex flex-col">
+     <div class="p-4 sm:p-5 border-b border-slate-700/40 flex items-center justify-between shrink-0">
+      <h2 class="text-white font-bold text-lg">Edit User</h2><button id="edit-user-modal-close" class="text-slate-400 hover:text-white transition hover:scale-110"><i data-lucide="x" class="w-5 h-5"></i></button>
+     </div>
+     <form id="edit-user-form" class="p-4 sm:p-6 space-y-3 overflow-y-auto custom-scrollbar">
+      <div><label class="text-slate-300 text-xs font-semibold block mb-1">Full Name</label><input id="eu-name" type="text" required class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-cyan-500 transition"></div>
+      <div><label class="text-slate-300 text-xs font-semibold block mb-1">Email / Username</label><input id="eu-email" type="text" required class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-cyan-500 transition"></div>
+      <div><label class="text-slate-300 text-xs font-semibold block mb-1">Password</label><input id="eu-pass" type="text" required class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-cyan-500 transition"></div>
+      <div class="flex gap-3">
+        <div class="w-1/2"><label class="text-slate-300 text-xs font-semibold block mb-1">Rank</label>
+         <select id="eu-rank" class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-2 py-2 text-white focus:outline-none focus:border-cyan-500 transition text-sm">
+          <option value="Captain">Captain</option> <option value="First Officer">First Officer</option> <option value="CS">CS</option> <option value="FOO">FOO</option> <option value="HLO">HLO</option> <option value="Flight Support">Flight Support</option> <option value="-">None</option>
+         </select>
+        </div>
+        <div class="w-1/2"><label class="text-slate-300 text-xs font-semibold block mb-1">Role (Admin/User)</label>
+         <select id="eu-role" class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-2 py-2 text-white focus:outline-none focus:border-cyan-500 transition text-sm">
+          <option value="user">User</option> <option value="admin">Admin</option>
+         </select>
+        </div>
+      </div>
+      <div class="flex gap-3">
+        <div class="w-1/2"><label class="text-slate-300 text-xs font-semibold block mb-1">Rule</label>
+            <select id="eu-rule" class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-2 py-2 text-white focus:outline-none focus:border-cyan-500 transition text-sm">
+                <option value="Key Person">Key Person</option> <option value="Member">Member</option>
+            </select>
+        </div>
+        <div class="w-1/2"><label class="text-slate-300 text-xs font-semibold block mb-1">Position</label>
+            <select id="eu-pos" class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-2 py-2 text-white focus:outline-none focus:border-cyan-500 transition text-sm"></select>
+        </div>
+      </div>
+      <div class="pt-2 shrink-0">
+        <button type="submit" id="btn-eu-submit" class="w-full premium-gradient text-white font-semibold py-2.5 rounded-xl transition smooth-button">Update</button>
+      </div>
+      <div id="eu-form-msg" class="hidden text-center text-xs py-2 px-3 rounded-lg mt-1 shrink-0"></div>
+     </form>
+    </div>
+   </div>
+
+   <!-- Peringatan Akses Ditolak -->
+   <div id="restricted-modal" class="hidden fixed inset-0 z-50 modal-overlay flex items-center justify-center p-4">
+    <div class="bg-slate-900 rounded-3xl w-full max-w-sm glow-border border border-red-500/30 slide-up text-center p-6 sm:p-8">
+     <div class="w-20 h-20 mx-auto bg-red-500/10 rounded-full flex items-center justify-center mb-5">
+         <i data-lucide="lock" class="w-10 h-10 text-red-400"></i>
+     </div>
+     <h2 class="text-white font-bold text-xl mb-2">Akses Ditolak</h2>
+     <p id="restricted-msg" class="text-slate-400 text-sm mb-6">Maaf, Anda tidak memiliki izin untuk membuka menu ini sesuai dengan aturan otorisasi posisi Anda.</p>
+     <button type="button" id="btn-close-restricted" class="w-full bg-slate-800 hover:bg-slate-700 text-white font-semibold py-3 rounded-xl transition border border-slate-700/50">Mengerti</button>
+    </div>
+   </div>
+
+   <!-- Konfirmasi Keluar (Exit Modal Trap) -->
+   <div id="exit-modal" class="hidden fixed inset-0 z-50 modal-overlay flex items-center justify-center p-4">
+    <div class="bg-slate-900 rounded-3xl w-full max-w-sm glow-border border border-slate-500/30 slide-up text-center p-6 sm:p-8">
+     <div class="w-20 h-20 mx-auto bg-yellow-500/10 rounded-full flex items-center justify-center mb-5">
+         <i data-lucide="alert-triangle" class="w-10 h-10 text-yellow-400"></i>
+     </div>
+     <h2 class="text-white font-bold text-xl mb-2">Keluar Aplikasi?</h2>
+     <p class="text-slate-400 text-sm mb-6">Anda menekan tombol kembali. Yakin ingin menutup halaman Ecrew? Sesi login Anda akan tetap aman.</p>
+     <div class="flex gap-3">
+         <button type="button" id="btn-cancel-exit" class="flex-1 bg-slate-800 hover:bg-slate-700 text-white font-semibold py-3 rounded-xl transition border border-slate-700/50">Batal</button>
+         <button type="button" id="btn-confirm-exit" class="flex-1 bg-red-500/20 hover:bg-red-500/30 text-red-400 font-semibold py-3 rounded-xl transition border border-red-500/30">Ya, Keluar</button>
+     </div>
+    </div>
+   </div>
+
+   <!-- Custom Confirm Modal -->
+   <div id="custom-confirm-modal" class="hidden fixed inset-0 z-[70] modal-overlay flex items-center justify-center p-4">
+    <div class="bg-slate-900 rounded-3xl w-full max-w-sm glow-border border border-slate-500/30 slide-up text-center p-6 sm:p-8">
+     <div class="w-16 h-16 mx-auto bg-slate-800 rounded-full flex items-center justify-center mb-5 border border-slate-700">
+         <i data-lucide="help-circle" class="w-8 h-8 text-cyan-400"></i>
+     </div>
+     <h2 class="text-white font-bold text-xl mb-2">Konfirmasi</h2>
+     <p class="text-slate-400 text-sm mb-6" id="confirm-msg">Apakah Anda yakin?</p>
+     <div class="flex gap-3">
+         <button type="button" id="btn-cancel-confirm" class="flex-1 bg-slate-800 hover:bg-slate-700 text-white font-semibold py-3 rounded-xl transition border border-slate-700/50">Batal</button>
+         <button type="button" id="btn-ok-confirm" class="flex-1 bg-red-500/20 hover:bg-red-500/30 text-red-400 font-semibold py-3 rounded-xl transition border border-red-500/30">Ya</button>
+     </div>
+    </div>
+   </div>
+
+  </div>
+
+  <script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+  import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+  import { getFirestore, doc, collection, onSnapshot, addDoc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+  import { getAnalytics } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-analytics.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyBzcfPBaHdmTRLCSrvuT1F-qDsJWUZZQT8",
+    authDomain: "twa-ecrew.firebaseapp.com",
+    projectId: "twa-ecrew",
+    storageBucket: "twa-ecrew.firebasestorage.app",
+    messagingSenderId: "559962441630",
+    appId: "1:559962441630:web:a8974f71442034fd6c788f",
+    measurementId: "G-EVCVP5HW7S"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const analytics = getAnalytics(app);
+  const db = getFirestore(app);
+  const auth = getAuth(app);
+
+  const menusRef = collection(db, "menus");
+  const usersRef = collection(db, "appUsers");
+
+  // ==========================================
+  // PWA (Progressive Web App) Setup
+  // ==========================================
+  const appLogoUrl = 'https://lh3.googleusercontent.com/d/1GWPrQyyUlkH3BDF7E7nSHPGIaaxbsmxj';
+  const manifestData = {
+    name: "Ecrew - Crew Room", short_name: "Crew Room", description: "Portal operasi penerbangan Crew Room", start_url: window.location.href, display: "standalone", background_color: "#0a0e27", theme_color: "#0a0e27",
+    icons: [
+      { src: appLogoUrl, sizes: "192x192", type: "image/png", purpose: "any maskable" },
+      { src: appLogoUrl, sizes: "512x512", type: "image/png", purpose: "any maskable" }
+    ]
+  };
+  const manifestBlob = new Blob([JSON.stringify(manifestData)], { type: 'application/json' });
+  document.getElementById('pwa-manifest').href = URL.createObjectURL(manifestBlob);
+
+  if ('serviceWorker' in navigator) {
+    const swCode = `
+      self.addEventListener('install', (e) => self.skipWaiting());
+      self.addEventListener('activate', (e) => self.clients.claim());
+      self.addEventListener('fetch', (e) => {
+        e.respondWith(fetch(e.request).catch(() => new Response('Sedang offline. Hubungkan ke internet untuk mengakses Ecrew.')));
+      });
+    `;
+    const swBlob = new Blob([swCode], { type: 'application/javascript' });
+    navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(err => console.log('SW Error:', err));
+  }
+
+  // ==========================================
+  // STATE & VARIABLES
+  // ==========================================
+  const DEFAULT_POSITIONS_LIST = [
+      "General Manager", "Operation Manager", "Chief Pilot Rotary Wing",
+       "Chief Pilot Fixed Wing", "Chief Flight Support", "Cabin Service",
+       "FOO/HLO", "Maintenance Manager", "Chief Engineer", "Chief Inspector",
+       "Captain", "First Officer", "Engineer", "POI", "Visitor"
+  ];
+  let currentPositions = [];
+  let positionsSettingsDoc = null;
+
+  let currentUser = null;
+  let isAdmin = false;
+  let isDataInitialized = false;
+  let allRawData = [];
+  let allMenus = [];
+  let allUsers = [];
+  let editingItem = null;
+  let imageUrl = '';
+  let currentView = 'login';
+  let userBeingEdited = null;
+  let userToReset = null; // User terpilih yang akan direset sandinya
+  let allowAppExit = false; 
+
+  // ==========================================
+  // MANAJEMEN HISTORY (EXIT TRAP & NAVIGATION)
+  // ==========================================
+  
+  if (!history.state || !history.state.view) {
+      history.replaceState({ view: 'app_base' }, '');
+      history.pushState({ view: 'init' }, '');
+  }
+
+  function checkSession() {
+      const savedUser = localStorage.getItem('ecrew_session');
+      if (savedUser) {
+          try {
+              const userObj = JSON.parse(savedUser);
+              currentUser = userObj;
+              isAdmin = currentUser.role === 'admin';
+              
+              history.replaceState({ view: 'dashboard' }, '');
+              showAppDashboard();
+              return true;
+          } catch(e) {}
+      }
+      
+      clearSession();
+      history.replaceState({ view: 'login' }, '');
+      document.getElementById('loading-screen').classList.add('hidden');
+      document.getElementById('login-screen').classList.remove('hidden');
+      currentView = 'login';
+      return false;
+  }
+
+  function saveSession(userObj) { localStorage.setItem('ecrew_session', JSON.stringify(userObj)); }
+  function clearSession() { localStorage.removeItem('ecrew_session'); currentUser = null; isAdmin = false; }
+
+  window.addEventListener('popstate', (e) => {
+    const state = e.state || { view: 'app_base' };
+    
+    document.getElementById('modal').classList.add('hidden');
+    document.getElementById('users-modal').classList.add('hidden');
+    document.getElementById('positions-modal').classList.add('hidden');
+    document.getElementById('edit-user-modal').classList.add('hidden');
+    document.getElementById('restricted-modal').classList.add('hidden');
+    document.getElementById('custom-confirm-modal').classList.add('hidden');
+    userBeingEdited = null;
+
+    if (state.view === 'app_base') {
+        if (currentUser) {
+            if (allowAppExit) return; 
+            document.getElementById('exit-modal').classList.remove('hidden');
+            history.pushState({ view: 'dashboard' }, ''); 
+            currentView = 'dashboard';
+            return;
+        } else {
+            return; 
+        }
+    } else {
+        document.getElementById('exit-modal').classList.add('hidden');
+        allowAppExit = false; 
+    }
+
+    if (state.view === 'login') {
+       currentView = 'login';
+       document.getElementById('login-screen').classList.remove('hidden');
+       document.getElementById('app').classList.add('hidden');
+       document.getElementById('view-register').classList.add('hidden');
+       document.getElementById('view-forgot').classList.add('hidden');
+       document.getElementById('view-login').classList.remove('hidden');
+    } else if (state.view === 'register') {
+       currentView = 'register';
+       document.getElementById('login-screen').classList.remove('hidden');
+       document.getElementById('app').classList.add('hidden');
+       document.getElementById('view-login').classList.add('hidden');
+       document.getElementById('view-forgot').classList.add('hidden');
+       document.getElementById('view-register').classList.remove('hidden');
+    } else if (state.view === 'forgot') {
+       currentView = 'forgot';
+       document.getElementById('login-screen').classList.remove('hidden');
+       document.getElementById('app').classList.add('hidden');
+       document.getElementById('view-login').classList.add('hidden');
+       document.getElementById('view-register').classList.add('hidden');
+       document.getElementById('view-forgot').classList.remove('hidden');
+    } else if (state.view === 'dashboard') {
+       document.getElementById('login-screen').classList.add('hidden');
+       document.getElementById('app').classList.remove('hidden');
+       showDashboard(true);
+    } else if (state.view === 'submenu') {
+       document.getElementById('login-screen').classList.add('hidden');
+       document.getElementById('app').classList.remove('hidden');
+       if (state.parentId) {
+           const parentNode = allMenus.find(m => m.id === state.parentId);
+           if (parentNode) { openSubmenu(parentNode, true); }
+           else { showDashboard(true); }
+       }
+    } else if (state.view === 'modal_users') {
+        document.getElementById('users-modal').classList.remove('hidden');
+    } else if (state.view === 'modal_positions') {
+        document.getElementById('positions-modal').classList.remove('hidden');
+    }
+  });
+
+  // ==========================================
+  // UTILITIES & POPULATE
+  // ==========================================
+  function populatePositionDropdowns() {
+      const optionsHTML = currentPositions.map(p => `<option value="${p}">${p}</option>`).join('');
+      if(document.getElementById('r-pos')) document.getElementById('r-pos').innerHTML = optionsHTML;
+      if(document.getElementById('u-pos')) document.getElementById('u-pos').innerHTML = optionsHTML;
+      if(document.getElementById('eu-pos')) document.getElementById('eu-pos').innerHTML = optionsHTML;
+      
+      const cbContainer = document.getElementById('access-checkbox-container');
+      if(cbContainer) {
+          let cbHTML = currentPositions.map(p => `
+            <label class="flex items-center gap-2 cursor-pointer group pl-2">
+                <input type="checkbox" value="${p}" class="access-cb access-cb-item w-4 h-4 rounded border-slate-600 text-cyan-500 focus:ring-cyan-500/50 bg-slate-700">
+                <span class="text-slate-300 text-sm group-hover:text-white transition">${p}</span>
+            </label>
+          `).join('');
+          cbContainer.innerHTML = cbHTML;
+
+          document.getElementById('btn-check-all').onclick = () => {
+              const itemCbs = document.querySelectorAll('.access-cb-item');
+              const allChecked = Array.from(itemCbs).every(cb => cb.checked);
+              itemCbs.forEach(cb => cb.checked = !allChecked);
+          };
+      }
+  }
+
+  function getSelectedAccessPositions() {
+      const itemCbs = document.querySelectorAll('.access-cb-item:checked');
+      return JSON.stringify(Array.from(itemCbs).map(cb => cb.value));
+   }
+
+  function setAccessPositions(accessVal) {
+      const itemCbs = document.querySelectorAll('.access-cb-item');
+      let parsedArr = [];
+      if(accessVal && accessVal !== 'All') {
+          try { parsedArr = JSON.parse(accessVal); } catch(e) { parsedArr = [accessVal]; }
+      }
+      itemCbs.forEach(cb => cb.checked = parsedArr.includes(cb.value));
+  }
+
+  function convertGoogleDriveUrl(url) {
+    if (!url) return '';
+    const match = url.match(/\/d\/([a-zA-Z0-9-_]+)/);
+    if (match && match[1]) {
+      return `<img src="https://lh3.googleusercontent.com/d/${match[1]}" alt="Logo" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" />`;
+    }
+    return url;
+  }
+
+  function getSrcFromImgTag(str) {
+    if (!str) return '';
+    if (str.startsWith('<img')) {
+      const match = str.match(/src=["'](.*?)["']/);
+      return match ? match[1] : '';
+    }
+    return str;
+  }
+
+  let currentConfirmCallback = null;
+  function showCustomConfirm(msg, callback) {
+      document.getElementById('confirm-msg').textContent = msg;
+      document.getElementById('custom-confirm-modal').classList.remove('hidden');
+      currentConfirmCallback = callback;
+  }
+  document.getElementById('btn-cancel-confirm').onclick = () => {
+      document.getElementById('custom-confirm-modal').classList.add('hidden');
+      currentConfirmCallback = null;
+  };
+  document.getElementById('btn-ok-confirm').onclick = () => {
+      document.getElementById('custom-confirm-modal').classList.add('hidden');
+      if (currentConfirmCallback) currentConfirmCallback();
+      currentConfirmCallback = null;
+  };
+
+  // ==========================================
+  // FIREBASE DATA HANDLER
+  // ==========================================
+  const dataHandler = {
+    onDataChanged(data) {
+      allRawData = data || [];
+      localStorage.setItem('ecrew_data_cache', JSON.stringify(allRawData));
+      
+      // Ambil Pengaturan Posisi Dinamis
+      positionsSettingsDoc = allRawData.find(d => d.parent_id === 'SYSTEM_SETTINGS' && d.name === 'POSITIONS');
+      if (positionsSettingsDoc) {
+          try { currentPositions = JSON.parse(positionsSettingsDoc.url); } catch(e) { currentPositions = DEFAULT_POSITIONS_LIST; }
+      } else {
+          currentPositions = DEFAULT_POSITIONS_LIST;
+      }
+      populatePositionDropdowns();
+
+      allUsers = allRawData
+        .filter(d => d.parent_id === 'SYSTEM_USER_RECORD')
+        .map(d => {
+          let pass = d.url || '';
+          let rank = '-'; let pos = '-'; let rul = '-';
+          if (pass.startsWith('{')) {
+            try {
+              const parsed = JSON.parse(pass);
+              pass = parsed.p || ''; rank = parsed.r || '-'; pos = parsed.pos || '-'; rul = parsed.rul || '-';
+            } catch(e) {}
+          }
+          return {
+            __backendId: d.__backendId, id: d.id, name: d.name, email: d.image_url, password: pass,
+            rank: rank, position: pos, rule: rul, role: d.order === 1 ? 'admin' : 'user'
+          };
+        });
+        
+      allMenus = allRawData.filter(d => d.parent_id !== 'SYSTEM_USER_RECORD' && d.parent_id !== 'SYSTEM_SETTINGS');
+      isDataInitialized = true;
+
+      if (currentUser && currentUser.name !== 'Master Admin') {
+          const dbUserValid = allUsers.find(u => u.email === currentUser.email && u.password === currentUser.password);
+          if (dbUserValid) {
+              currentUser = dbUserValid;
+              isAdmin = currentUser.role === 'admin';
+              saveSession(currentUser);
+              
+              let titleTxt = `✈️ Welcome, ${currentUser.name}!`;
+              if(currentUser.rank && currentUser.rank !== '-') titleTxt = `✈️ Welcome, ${currentUser.rank} ${currentUser.name}!`;
+              document.getElementById('dash-welcome').textContent = isAdmin ? `🔐 Admin Panel - Welcome, ${currentUser.name}` : titleTxt;
+          } else {
+              if (allUsers.length > 0) doLogout();
+              return;
+          }
+      }
+      
+      if (document.getElementById('users-modal') && !document.getElementById('users-modal').classList.contains('hidden')) renderUsersList();
+      if (document.getElementById('positions-modal') && !document.getElementById('positions-modal').classList.contains('hidden')) renderPositionsList();
+      if (currentUser) renderMenus();
+    }
+  };
+
+  window.dataSdk = {
+    _data: [],
+    init: async (handler) => {
+      window.dataSdk._handler = handler;
+      if (!currentUser) document.getElementById('loading-text').textContent = 'Menghubungkan ke Database...';
+
+      try { await signInAnonymously(auth); } catch (error) { console.error("Auth Error:", error); return; }
+
+      let menusData = []; let usersData = [];
+      let menusLoaded = false; let usersLoaded = false;
+
+      const triggerDataUpdate = () => {
+          if (!menusLoaded || !usersLoaded) return;
+          const formattedUsers = usersData.map(u => ({...u, parent_id: 'SYSTEM_USER_RECORD'}));
+          window.dataSdk._data = [...menusData, ...formattedUsers];
+          if (window.dataSdk._handler) window.dataSdk._handler.onDataChanged(window.dataSdk._data);
+      };
+
+      onSnapshot(menusRef, (snapshot) => {
+          menusData = snapshot.docs.map(doc => ({ ...doc.data(), __backendId: doc.id }));
+          menusLoaded = true; triggerDataUpdate();
+      });
+
+      onSnapshot(usersRef, (snapshot) => {
+          usersData = snapshot.docs.map(doc => ({ ...doc.data(), __backendId: doc.id }));
+          usersLoaded = true; triggerDataUpdate();
+      });
+    },
+    create: async (record) => {
+      if (!auth.currentUser) return { isOk: false };
+      try {
+          if (record.parent_id === 'SYSTEM_USER_RECORD') {
+              const { parent_id, ...userData } = record; await addDoc(usersRef, userData);
+          } else { await addDoc(menusRef, record); }
+          return { isOk: true };
+      } catch (e) { return { isOk: false }; }
+    },
+    update: async (record) => {
+      if (!auth.currentUser) return { isOk: false };
+      try {
+          if (record.parent_id === 'SYSTEM_USER_RECORD') {
+              const docRef = doc(db, "appUsers", record.__backendId);
+              const { parent_id, __backendId, ...updateData } = record; await updateDoc(docRef, updateData);
+          } else {
+              const docRef = doc(db, "menus", record.__backendId);
+              const { __backendId, ...updateData } = record; await updateDoc(docRef, updateData);
+          }
+          return { isOk: true };
+      } catch (e) { return { isOk: false }; }
+    },
+    delete: async (record) => {
+      if (!auth.currentUser) return { isOk: false };
+      try {
+          if (record.parent_id === 'SYSTEM_USER_RECORD') {
+              const docRef = doc(db, "appUsers", record.__backendId); await deleteDoc(docRef);
+          } else {
+              const docRef = doc(db, "menus", record.__backendId); await deleteDoc(docRef);
+          }
+          return { isOk: true };
+      } catch (e) { return { isOk: false }; }
+    }
+  };
+
+  function loadLocalCache() {
+      try {
+          const cached = localStorage.getItem('ecrew_data_cache');
+          if (cached) {
+              const parsed = JSON.parse(cached);
+              if (Array.isArray(parsed) && parsed.length > 0) {
+                  allRawData = parsed;
+                  
+                  positionsSettingsDoc = allRawData.find(d => d.parent_id === 'SYSTEM_SETTINGS' && d.name === 'POSITIONS');
+                  if (positionsSettingsDoc) {
+                      try { currentPositions = JSON.parse(positionsSettingsDoc.url); } catch(e) { currentPositions = DEFAULT_POSITIONS_LIST; }
+                  } else {
+                      currentPositions = DEFAULT_POSITIONS_LIST;
+                  }
+                  populatePositionDropdowns();
+
+                  allUsers = allRawData.filter(d => d.parent_id === 'SYSTEM_USER_RECORD').map(d => {
+                      let pass = d.url || '';
+                      let rank = '-'; let pos = '-'; let rul = '-';
+                      if (pass.startsWith('{')) {
+                          try {
+                              const p = JSON.parse(pass);
+                              pass = p.p || ''; rank = p.r || '-'; pos = p.pos || '-'; rul = p.rul || '-';
+                          } catch(e) {}
+                      }
+                      return {
+                          __backendId: d.__backendId, id: d.id, name: d.name, email: d.image_url, password: pass,
+                          rank: rank, position: pos, rule: rul, role: d.order === 1 ? 'admin' : 'user'
+                      };
+                  });
+                  allMenus = allRawData.filter(d => d.parent_id !== 'SYSTEM_USER_RECORD' && d.parent_id !== 'SYSTEM_SETTINGS');
+                  isDataInitialized = true;
+              }
+          } else {
+              currentPositions = DEFAULT_POSITIONS_LIST;
+              populatePositionDropdowns();
+          }
+      } catch(e) { console.error("Cache parsing error", e); }
+  }
+
+  loadLocalCache();
+  checkSession();
+
+  (async () => { await window.dataSdk.init(dataHandler); })();
+
+  // ==========================================
+  // EVENT LISTENERS & UI LOGIC
+  // ==========================================
+  
+  // Fungsi reset State untuk Forgot Password
+  function resetForgotForm() {
+      userToReset = null;
+      document.getElementById('forgot-form-step1').reset();
+      document.getElementById('forgot-form-step2').reset();
+      document.getElementById('forgot-form-step1').classList.remove('hidden');
+      document.getElementById('forgot-form-step2').classList.add('hidden');
+      document.getElementById('forgot-msg-1').classList.add('hidden');
+      document.getElementById('forgot-msg-2').classList.add('hidden');
+      document.getElementById('forgot-desc').textContent = "Verify your account to reset password";
+  }
+
+  // Navigation
+  document.getElementById('btn-go-register').onclick = () => {
+    history.replaceState({ view: 'register' }, ''); 
+    document.getElementById('view-login').classList.add('hidden');
+    document.getElementById('view-forgot').classList.add('hidden');
+    document.getElementById('view-register').classList.remove('hidden');
+    document.getElementById('login-error').classList.add('hidden');
+    resetForgotForm();
+  };
+
+  document.getElementById('btn-go-login').onclick = () => {
+    history.replaceState({ view: 'login' }, '');
+    document.getElementById('view-register').classList.add('hidden');
+    document.getElementById('view-forgot').classList.add('hidden');
+    document.getElementById('view-login').classList.remove('hidden');
+    document.getElementById('r-form-msg').classList.add('hidden');
+    resetForgotForm();
+  };
+
+  document.getElementById('btn-go-forgot').onclick = () => {
+    history.replaceState({ view: 'forgot' }, '');
+    document.getElementById('view-login').classList.add('hidden');
+    document.getElementById('view-register').classList.add('hidden');
+    document.getElementById('view-forgot').classList.remove('hidden');
+    resetForgotForm();
+  };
+
+  document.getElementById('btn-forgot-back').onclick = () => {
+    document.getElementById('btn-go-login').click();
+  };
+
+  // Toggle Eye Password
+  document.getElementById('toggle-login-pass').onclick = () => {
+      const passInput = document.getElementById('login-pass');
+      const eyeIcon = document.getElementById('eye-icon-login');
+      if (passInput.type === 'password') {
+          passInput.type = 'text'; eyeIcon.setAttribute('data-lucide', 'eye-off');
+      } else {
+          passInput.type = 'password'; eyeIcon.setAttribute('data-lucide', 'eye');
+      }
+      lucide.createIcons();
+  };
+
+  document.getElementById('toggle-forgot-pass').onclick = () => {
+      const passInput = document.getElementById('f-new-pass');
+      const eyeIcon = document.getElementById('eye-icon-forgot');
+      if (passInput.type === 'password') {
+          passInput.type = 'text'; eyeIcon.setAttribute('data-lucide', 'eye-off');
+      } else {
+          passInput.type = 'password'; eyeIcon.setAttribute('data-lucide', 'eye');
+      }
+      lucide.createIcons();
+  };
+
+  // Auth Forms
+  
+  // Forgot Password - Step 1
+  document.getElementById('forgot-form-step1').onsubmit = (e) => {
+      e.preventDefault();
+      const emailInput = document.getElementById('f-email-reset').value.trim().toLowerCase();
+      const msgEl = document.getElementById('forgot-msg-1');
+      const btn = document.getElementById('btn-forgot-step1');
+      
+      btn.disabled = true; btn.innerHTML = '<span class="animate-pulse">Finding Account...</span>';
+
+      setTimeout(() => {
+          const userFound = allUsers.find(u => u.email.toLowerCase() === emailInput);
+          
+          if (userFound) {
+              userToReset = userFound;
+              document.getElementById('forgot-form-step1').classList.add('hidden');
+              document.getElementById('forgot-form-step2').classList.remove('hidden');
+              document.getElementById('forgot-desc').textContent = `Account found for ${userFound.name}. Enter new password.`;
+              msgEl.classList.add('hidden');
+          } else {
+              msgEl.textContent = '❌ Email/Username tidak ditemukan di sistem kami.';
+              msgEl.className = 'text-center text-sm py-2 px-3 rounded-lg mt-2 bg-red-500/20 text-red-300';
+              msgEl.classList.remove('hidden');
+          }
+          
+          btn.disabled = false; btn.textContent = 'Find Account';
+      }, 800);
+  };
+
+  // Forgot Password - Step 2 (Save New Password)
+  document.getElementById('forgot-form-step2').onsubmit = async (e) => {
+      e.preventDefault();
+      if(!userToReset) return;
+
+      const newPass = document.getElementById('f-new-pass').value.trim();
+      const msgEl = document.getElementById('forgot-msg-2');
+      const btn = document.getElementById('btn-forgot-step2');
+      
+      btn.disabled = true; btn.innerHTML = '<span class="animate-pulse">Saving...</span>';
+      
+      const rawUserToUpdate = allRawData.find(d => d.__backendId === userToReset.__backendId);
+      
+      if(rawUserToUpdate) {
+          const secretData = JSON.stringify({ p: newPass, r: userToReset.rank, pos: userToReset.position, rul: userToReset.rule });
+          const updatedRecord = { ...rawUserToUpdate, url: secretData };
+          
+          const result = await window.dataSdk.update(updatedRecord);
+          if(result.isOk) {
+              msgEl.textContent = '✅ Password berhasil diperbarui!';
+              msgEl.className = 'text-center text-sm py-2 px-3 rounded-lg mt-2 bg-green-500/20 text-green-300';
+              msgEl.classList.remove('hidden');
+              
+              setTimeout(() => {
+                  document.getElementById('btn-go-login').click();
+                  document.getElementById('login-user').value = userToReset.email;
+              }, 1500);
+          } else {
+              msgEl.textContent = '❌ Gagal memperbarui password.';
+              msgEl.className = 'text-center text-sm py-2 px-3 rounded-lg mt-2 bg-red-500/20 text-red-300';
+              msgEl.classList.remove('hidden');
+          }
+      } else {
+          msgEl.textContent = '❌ Terjadi kesalahan pada sistem.';
+          msgEl.className = 'text-center text-sm py-2 px-3 rounded-lg mt-2 bg-red-500/20 text-red-300';
+          msgEl.classList.remove('hidden');
+      }
+      btn.disabled = false; btn.textContent = 'Save New Password';
+  };
+
+  document.getElementById('register-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('btn-register-submit');
+    const msgEl = document.getElementById('r-form-msg');
+    
+    btn.disabled = true; btn.innerHTML = '<span class="animate-pulse">Registering...</span>';
+
+    const name = document.getElementById('r-name').value.trim();
+    const email = document.getElementById('r-email').value.trim().toLowerCase();
+    const password = document.getElementById('r-pass').value.trim();
+    const rank = document.getElementById('r-rank').value;
+    const rule = 'Member';
+    const pos = document.getElementById('r-pos').value;
+
+    if (allUsers.some(u => u.email === email)) {
+      msgEl.textContent = '❌ Email/Username sudah terdaftar!';
+      msgEl.className = 'text-center text-sm py-2 px-3 rounded-lg mt-2 bg-red-500/20 text-red-300';
+      msgEl.classList.remove('hidden');
+      btn.disabled = false; btn.textContent = 'Register';
+      return;
+    }
+
+    const secretData = JSON.stringify({ p: password, r: rank, pos: pos, rul: rule });
+    const newRawUser = { id: 'user_' + Date.now().toString(36), name: name, image_url: email, url: secretData, parent_id: 'SYSTEM_USER_RECORD', is_submenu: true, order: 0 };
+    const result = await window.dataSdk.create(newRawUser);
+    
+    if (result.isOk) {
+      document.getElementById('register-form').reset();
+      msgEl.textContent = '✅ Registrasi Berhasil! Mengalihkan...';
+      msgEl.className = 'text-center text-sm font-semibold py-3 px-3 rounded-lg mt-2 bg-green-500/20 text-green-300';
+      msgEl.classList.remove('hidden');
+      
+      setTimeout(() => {
+        msgEl.classList.add('hidden');
+        document.getElementById('btn-go-login').click(); 
+        document.getElementById('login-user').value = email;
+      }, 2000);
+    } else {
+      msgEl.textContent = '❌ Gagal registrasi. Coba lagi.';
+      msgEl.className = 'text-center text-sm py-2 px-3 rounded-lg mt-2 bg-red-500/20 text-red-300';
+      msgEl.classList.remove('hidden');
+    }
+    btn.disabled = false; btn.textContent = 'Register';
+  };
+
+  document.getElementById('login-form').onsubmit = (e) => {
+    e.preventDefault();
+    const user = document.getElementById('login-user').value.trim().toLowerCase();
+    const pass = document.getElementById('login-pass').value.trim();
+    const errorEl = document.getElementById('login-error');
+
+    const validMasterAdmin = user === 'admin' && pass === 'ramdan28';
+    const dbUser = allUsers.find(u => u.email.toLowerCase() === user && u.password === pass);
+
+    if (!validMasterAdmin && !dbUser) {
+      errorEl.textContent = '❌ Invalid email/username or password';
+      errorEl.classList.remove('hidden'); return;
+    }
+
+    errorEl.classList.add('hidden');
+    
+    if (dbUser) {
+      currentUser = dbUser; isAdmin = dbUser.role === 'admin';
+    } else {
+      currentUser = { name: 'Master Admin', role: 'admin', rank: 'Admin', position: 'All', rule: 'Key Person' };
+      isAdmin = true;
+    }
+    
+    saveSession(currentUser);
+    history.replaceState({ view: 'dashboard' }, ''); 
+    showAppDashboard();
+  };
+
+  function showAppDashboard() {
+      currentView = 'dashboard';
+      allowAppExit = false; 
+      
+      document.getElementById('loading-screen').classList.add('hidden');
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app').classList.remove('hidden');
+      
+      if (isAdmin) {
+        document.getElementById('admin-controls').classList.remove('hidden');
+        document.getElementById('dash-welcome').textContent = `🔐 Admin Panel - Welcome, ${currentUser.name}`;
+      } else {
+        document.getElementById('admin-controls').classList.add('hidden');
+        let titleTxt = `✈️ Welcome, ${currentUser.name}!`;
+        if(currentUser.rank && currentUser.rank !== '-') titleTxt = `✈️ Welcome, ${currentUser.rank} ${currentUser.name}!`;
+        document.getElementById('dash-welcome').textContent = titleTxt;
+      }
+      
+      renderMenus();
+      lucide.createIcons();
+  }
+
+  document.getElementById('btn-cancel-exit').onclick = () => document.getElementById('exit-modal').classList.add('hidden');
+  
+  document.getElementById('btn-confirm-exit').onclick = () => {
+      document.getElementById('exit-modal').classList.add('hidden');
+      allowAppExit = true; 
+      history.back(); 
+  };
+
+  document.getElementById('btn-logout').onclick = () => doLogout();
+
+  function doLogout() {
+      clearSession();
+      history.replaceState({ view: 'login' }, ''); 
+      document.getElementById('login-screen').classList.remove('hidden');
+      document.getElementById('app').classList.add('hidden');
+      document.getElementById('login-form').reset();
+      document.getElementById('login-error').classList.add('hidden');
+      currentView = 'login';
+      lucide.createIcons();
+  }
+
+  // ==========================================
+  // MANAJEMEN POSISI (POSITION SETTINGS)
+  // ==========================================
+  document.getElementById('btn-positions').onclick = () => {
+      history.pushState({ view: 'modal_positions' }, '');
+      document.getElementById('positions-modal').classList.remove('hidden');
+      renderPositionsList();
+  };
+  
+  document.getElementById('positions-modal-close').onclick = () => history.back();
+  document.getElementById('positions-modal').onclick = (e) => { if (e.target === e.currentTarget) history.back(); };
+  
+  function renderPositionsList() {
+      const list = document.getElementById('positions-list');
+      if(currentPositions.length === 0) {
+          list.innerHTML = '<p class="text-center text-slate-500 text-sm py-4">Belum ada posisi terdaftar.</p>';
+          return;
+      }
+      list.innerHTML = currentPositions.map((pos, idx) => `
+          <div class="bg-slate-800/40 border border-slate-700/50 rounded-xl p-3 flex justify-between items-center group">
+              <span class="text-white text-sm">${pos}</span>
+              <button type="button" onclick="window.deletePosition('${idx}')" class="text-slate-500 hover:text-red-400 p-1.5 rounded-lg hover:bg-red-500/10 transition opacity-0 group-hover:opacity-100"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+          </div>
+      `).join('');
+      lucide.createIcons();
+  }
+  
+  document.getElementById('position-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const input = document.getElementById('p-new-name');
+      const newPos = input.value.trim();
+      if(!newPos || currentPositions.includes(newPos)) return;
+      
+      const btn = document.getElementById('btn-add-pos');
+      btn.disabled = true; btn.innerHTML = '<span class="animate-pulse">...</span>';
+
+      const updated = [...currentPositions, newPos];
+      await savePositionsToDB(updated);
+      
+      input.value = '';
+      btn.disabled = false; btn.textContent = 'Add';
+  };
+
+  window.deletePosition = (idx) => {
+      showCustomConfirm('Hapus posisi ini dari daftar?', async () => {
+          const updated = [...currentPositions];
+          updated.splice(idx, 1);
+          await savePositionsToDB(updated);
+      });
+  };
+
+  async function savePositionsToDB(newPositionsArray) {
+      const strData = JSON.stringify(newPositionsArray);
+      if (positionsSettingsDoc) {
+          await window.dataSdk.update({ ...positionsSettingsDoc, url: strData });
+      } else {
+          await window.dataSdk.create({
+              id: 'set_' + Date.now(),
+              parent_id: 'SYSTEM_SETTINGS',
+              name: 'POSITIONS',
+              url: strData
+          });
+      }
+  }
+
+  // ==========================================
+  // MANAJEMEN USERS
+  // ==========================================
+  document.getElementById('btn-users').onclick = () => {
+    history.pushState({ view: 'modal_users' }, '');
+    document.getElementById('users-modal').classList.remove('hidden');
+    renderUsersList();
+  };
+
+  document.getElementById('users-modal-close').onclick = () => history.back();
+  document.getElementById('users-modal').onclick = (e) => { if (e.target === e.currentTarget) history.back(); };
+  document.getElementById('edit-user-modal-close').onclick = () => history.back();
+
+  function renderUsersList() {
+    const list = document.getElementById('users-list');
+    if (allUsers.length === 0) {
+      list.innerHTML = '<div class="text-center py-10 text-slate-500 text-sm flex flex-col items-center"><i data-lucide="users-2" class="w-10 h-10 mb-2 opacity-30"></i>Belum ada pengguna terdaftar.</div>';
+      lucide.createIcons(); return;
+    }
+    
+    list.innerHTML = allUsers.map(u => `
+      <div class="bg-slate-800/40 border border-slate-700/50 rounded-xl p-3 flex justify-between items-center group hover:bg-slate-800/80 transition">
+        <div class="truncate pr-2">
+          <p class="text-white text-sm font-semibold truncate">${u.name} <span class="text-cyan-400 text-[10px] ml-1 opacity-80 font-normal border border-cyan-500/30 px-1.5 py-0.5 rounded-md">${u.rank}</span></p>
+          <p class="text-slate-400 text-xs mt-1 truncate">${u.email} &bull; <span class="${u.role === 'admin' ? 'text-indigo-400' : 'text-emerald-400'} font-medium capitalize">${u.role}</span></p>
+          <p class="text-slate-500 text-[10px] mt-0.5 truncate">${u.position || '-'} &bull; ${u.rule || '-'}</p>
+        </div>
+        <div class="flex flex-col sm:flex-row items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition shrink-0">
+          <button type="button" onclick="window.openEditUser('${u.__backendId}')" class="text-slate-400 hover:text-blue-400 p-2 rounded-lg hover:bg-blue-500/10 transition" title="Edit User"><i data-lucide="edit-2" class="w-4 h-4"></i></button>
+          <button type="button" onclick="window.deleteUserRecord('${u.__backendId}')" class="text-slate-400 hover:text-red-400 p-2 rounded-lg hover:bg-red-500/10 transition" title="Delete User"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+        </div>
+      </div>
+    `).join('');
+    lucide.createIcons();
+  }
+
+  window.openEditUser = (backendId) => {
+    const user = allUsers.find(u => u.__backendId === backendId);
+    if (!user) return;
+    
+    userBeingEdited = backendId;
+    document.getElementById('eu-name').value = user.name;
+    document.getElementById('eu-email').value = user.email;
+    document.getElementById('eu-pass').value = user.password;
+    document.getElementById('eu-rank').value = user.rank || '-';
+    document.getElementById('eu-role').value = user.role;
+    document.getElementById('eu-rule').value = user.rule || 'Member';
+    
+    if(document.getElementById('eu-pos').querySelector(`option[value="${user.position}"]`)) {
+        document.getElementById('eu-pos').value = user.position;
+    }
+    
+    history.pushState({ view: 'modal_edit_user' }, '');
+    document.getElementById('eu-form-msg').classList.add('hidden');
+    document.getElementById('edit-user-modal').classList.remove('hidden');
+  };
+
+  window.deleteUserRecord = (backendId) => {
+    showCustomConfirm('Apakah Anda yakin ingin menghapus user ini?', async () => {
+        const rawUserToDelete = allRawData.find(d => d.__backendId === backendId);
+        if (rawUserToDelete) await window.dataSdk.delete(rawUserToDelete);
+    });
+  };
+
+  document.getElementById('user-form').onsubmit = async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('btn-user-submit');
+    const msgEl = document.getElementById('u-form-msg');
+    btn.disabled = true; btn.innerHTML = '<span class="animate-pulse">Menyimpan...</span>';
+
+    const name = document.getElementById('u-name').value.trim();
+    const email = document.getElementById('u-email').value.trim().toLowerCase();
+    const password = document.getElementById('u-pass').value.trim();
+    const role = document.getElementById('u-role').value;
+    const rank = document.getElementById('u-rank').value;
+    const rule = document.getElementById('u-rule').value;
+    const pos = document.getElementById('u-pos').value;
+
+    if (allUsers.some(u => u.email === email)) {
+      msgEl.textContent = '❌ Email/Username sudah digunakan!';
+      msgEl.className = 'text-center text-xs py-2 px-3 rounded-lg mt-2 bg-red-500/20 text-red-300';
+      msgEl.classList.remove('hidden');
+      btn.disabled = false; btn.innerHTML = '<i data-lucide="user-plus" class="w-4 h-4"></i> Add User';
+      lucide.createIcons(); return;
+    }
+
+    const secretData = JSON.stringify({ p: password, r: rank, pos: pos, rul: rule });
+    const newRawUser = { id: 'user_' + Date.now().toString(36), name: name, image_url: email, url: secretData, parent_id: 'SYSTEM_USER_RECORD', is_submenu: true, order: role === 'admin' ? 1 : 0 };
+    const result = await window.dataSdk.create(newRawUser);
+    
+    if (result.isOk) {
+      document.getElementById('user-form').reset();
+      msgEl.textContent = '✅ User berhasil ditambahkan!';
+      msgEl.className = 'text-center text-xs py-2 px-3 rounded-lg mt-2 bg-green-500/20 text-green-300';
+      msgEl.classList.remove('hidden');
+      setTimeout(() => msgEl.classList.add('hidden'), 3000);
+    } else {
+      msgEl.textContent = '❌ Gagal menambahkan user.';
+      msgEl.className = 'text-center text-xs py-2 px-3 rounded-lg mt-2 bg-red-500/20 text-red-300';
+      msgEl.classList.remove('hidden');
+    }
+    btn.disabled = false; btn.innerHTML = '<i data-lucide="user-plus" class="w-4 h-4"></i> Add User';
+    lucide.createIcons();
+  };
+
+  document.getElementById('edit-user-form').onsubmit = async (e) => {
+    e.preventDefault();
+    if (!userBeingEdited) return;
+
+    const btn = document.getElementById('btn-eu-submit');
+    const msgEl = document.getElementById('eu-form-msg');
+    btn.disabled = true; btn.textContent = 'Updating...';
+
+    const name = document.getElementById('eu-name').value.trim();
+    const email = document.getElementById('eu-email').value.trim().toLowerCase();
+    const password = document.getElementById('eu-pass').value.trim();
+    const role = document.getElementById('eu-role').value;
+    const rank = document.getElementById('eu-rank').value;
+    const rule = document.getElementById('eu-rule').value;
+    const pos = document.getElementById('eu-pos').value;
+
+    if (allUsers.some(u => u.email === email && u.__backendId !== userBeingEdited)) {
+      msgEl.textContent = '❌ Email/Username sudah digunakan oleh user lain!';
+      msgEl.className = 'text-center text-xs py-2 px-3 rounded-lg mt-2 bg-red-500/20 text-red-300';
+      msgEl.classList.remove('hidden');
+      btn.disabled = false; btn.textContent = 'Update';
+      return;
+    }
+
+    const secretData = JSON.stringify({ p: password, r: rank, pos: pos, rul: rule });
+    const rawUserToUpdate = allRawData.find(d => d.__backendId === userBeingEdited);
+
+    if (rawUserToUpdate) {
+      const updatedRecord = { ...rawUserToUpdate, name: name, image_url: email, url: secretData, order: role === 'admin' ? 1 : 0 };
+      const result = await window.dataSdk.update(updatedRecord);
+      
+      if (result.isOk) {
+        history.back();
+      } else {
+        msgEl.textContent = '❌ Gagal memperbarui data user.';
+        msgEl.className = 'text-center text-xs py-2 px-3 rounded-lg mt-2 bg-red-500/20 text-red-300';
+        msgEl.classList.remove('hidden');
+      }
+    }
+    btn.disabled = false; btn.textContent = 'Update';
+  };
+
+  // ==========================================
+  // MANAJEMEN MENU & DASHBOARD
+  // ==========================================
+  function checkAccess(menu, silent = false) {
+      if (isAdmin) return true;
+      if (!menu.access_positions || menu.access_positions === 'All' || menu.access_positions.length === 0) return true;
+
+      let allowedPositions = [];
+      try { allowedPositions = Array.isArray(menu.access_positions) ? menu.access_positions : JSON.parse(menu.access_positions); } 
+      catch (e) { allowedPositions = []; }
+
+      if (currentUser && !allowedPositions.includes(currentUser.position)) {
+           if(!silent) showRestrictedModal(`Menu ini hanya diperbolehkan untuk posisi tertentu. Akses untuk posisi Anda (${currentUser.position || 'Unknown'}) ditolak.`);
+           return false;
+      }
+      return true;
+  }
+
+  function showRestrictedModal(msg) {
+      document.getElementById('restricted-msg').textContent = msg;
+      document.getElementById('restricted-modal').classList.remove('hidden');
+  }
+  document.getElementById('btn-close-restricted').onclick = () => document.getElementById('restricted-modal').classList.add('hidden');
+
+  function showDashboard(fromPopState = false) {
+    if (!fromPopState && currentView === 'submenu') {
+      history.pushState({ view: 'dashboard' }, '');
+    }
+    currentView = 'dashboard';
+    document.getElementById('btn-back').classList.add('hidden');
+    document.getElementById('menu-grid').parentElement.classList.remove('hidden');
+    document.getElementById('submenu-overlay').classList.add('hidden');
+  }
+
+  function renderMenus() {
+    const grid = document.getElementById('menu-grid');
+    const empty = document.getElementById('empty-state');
+    
+    if (!isDataInitialized) {
+        grid.innerHTML = Array(12).fill().map((_, i) => `
+          <div class="menu-card bg-slate-800 rounded-2xl overflow-hidden border border-slate-700 aspect-square flex flex-col animate-pulse" style="animation-delay: ${i * 0.05}s">
+            <div class="flex-1 bg-slate-700/30"></div>
+            <div class="h-10 sm:h-11 bg-slate-700/50 border-t border-slate-700/50"></div>
+          </div>
+        `).join('');
+        empty.classList.add('hidden');
+        return;
+    }
+
+    const mainMenus = allMenus
+        .filter(m => !m.parent_id)
+        .sort((a, b) => (a.order || 0) - (b.order || 0))
+        .filter(m => checkAccess(m, true));
+
+    if (mainMenus.length === 0) {
+      grid.innerHTML = '';
+      if (isAdmin) {
+        empty.classList.remove('hidden');
+      } else {
+        empty.innerHTML = '<div class="text-center py-20"><div class="w-20 h-20 mx-auto rounded-2xl bg-slate-800 flex items-center justify-center mb-4"><i data-lucide="lock" class="w-10 h-10 text-slate-600"></i></div><p class="text-slate-500 text-lg">No menus available yet</p><p class="text-slate-600 text-sm mt-1">Admin will add them soon</p></div>';
+        empty.classList.remove('hidden');
+      }
+      return;
+    }
+    empty.classList.add('hidden');
+
+    const existingIds = new Set();
+    mainMenus.forEach((menu, i) => {
+      existingIds.add(menu.__backendId);
+      let card = grid.querySelector(`[data-id="${menu.__backendId}"]`);
+      if (!card) {
+        card = document.createElement('div');
+        card.dataset.id = menu.__backendId;
+        card.className = 'menu-card bg-slate-800 rounded-2xl overflow-hidden border border-slate-700 cursor-pointer relative group fade-in aspect-square flex flex-col';
+        card.style.animationDelay = `${i * 0.05}s`;
+        grid.appendChild(card);
+      }
+      
+      const subCount = allMenus.filter(s => s.parent_id === menu.id).length;
+      const isImgTag = menu.image_url && menu.image_url.includes('<img');
+      let imgHtml;
+      
+      if (isImgTag) {
+          imgHtml = menu.image_url;
+          if(!imgHtml.includes('group-hover:scale-110')) imgHtml = imgHtml.replace('class="', 'class="transition-transform duration-500 group-hover:scale-110 ');
+      } else if (menu.image_url) {
+          imgHtml = `<img src="${menu.image_url}" alt="${menu.name}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" onerror="this.style.background='#334155';">`;
+      } else {
+          imgHtml = `<i data-lucide="folder" class="w-12 h-12 text-slate-400 group-hover:text-cyan-400 group-hover:scale-110 transition-all duration-300"></i>`;
+      }
+      
+      const restrictedIcon = (isAdmin && menu.access_positions !== 'All' && menu.access_positions !== undefined)
+         ? `<div class="absolute top-2 left-2 bg-slate-900/90 border border-slate-700 rounded-md p-1.5 z-10 shadow-lg shadow-black/50" title="Menu Tersembunyi (Khusus)"><i data-lucide="eye-off" class="w-3.5 h-3.5 text-red-400"></i></div>` : '';
+         
+      let cardHtml = `
+          <div class="flex-1 bg-slate-700/50 flex items-center justify-center overflow-hidden relative">
+            ${restrictedIcon}
+            ${imgHtml}
+            ${isAdmin ? `<button class="edit-btn absolute top-2 right-2 bg-slate-900/90 hover:bg-cyan-600/90 rounded-md p-1.5 opacity-0 group-hover:opacity-100 transition-all z-10 shadow-lg"><i data-lucide="edit" class="w-3.5 h-3.5 text-slate-200"></i></button>` : ''}
+          </div>
+          <div class="p-1.5 sm:p-2 text-center h-10 sm:h-11 flex items-center justify-center">
+            <p class="text-slate-200 group-hover:text-cyan-300 font-medium text-[10px] sm:text-xs line-clamp-2 leading-[1.2] transition-colors">${menu.name}</p>
+          </div>
+      `;
+      
+      card.innerHTML = cardHtml;
+      card.onclick = (e) => {
+        if (e.target.closest('.edit-btn')) { openEdit(menu); return; }
+        if(!checkAccess(menu)) return;
+
+        if (subCount > 0) { openSubmenu(menu); }
+         else if (menu.url) { window.open(menu.url, '_blank', 'noopener,noreferrer'); }
+      };
+    });
+
+    [...grid.children].forEach(el => {
+      if (!existingIds.has(el.dataset.id)) el.remove();
+    });
+
+    lucide.createIcons();
+  }
+
+  function openSubmenu(parent, fromPopState = false) {
+    if (!fromPopState) history.pushState({ view: 'submenu', parentId: parent.id }, '');
+    
+    currentView = 'submenu';
+    const overlay = document.getElementById('submenu-overlay');
+    document.getElementById('btn-back').classList.remove('hidden');
+    document.getElementById('menu-grid').parentElement.classList.add('hidden');
+    document.getElementById('submenu-title').textContent = parent.name;
+    const grid = document.getElementById('submenu-grid');
+    
+    const subs = allMenus
+        .filter(s => s.parent_id === parent.id)
+        .sort((a, b) => (a.order || 0) - (b.order || 0))
+        .filter(s => checkAccess(s, true));
+        
+    grid.innerHTML = subs.map(s => {
+      const hasImg = s.image_url && s.image_url.length > 0;
+      const isImgTag = hasImg && s.image_url.includes('<img');
+      let renderImg;
+      
+      if (isImgTag) {
+          renderImg = s.image_url;
+          if(!renderImg.includes('group-hover:scale-110')) renderImg = renderImg.replace('class="', 'class="transition-transform duration-500 group-hover:scale-110 ');
+      } else if (hasImg) {
+          renderImg = `<img src="${s.image_url}" alt="${s.name}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" onerror="this.style.background='#475569';">`;
+      } else {
+          renderImg = `<i data-lucide="file" class="w-12 h-12 text-slate-400 group-hover:text-cyan-400 group-hover:scale-110 transition-all duration-300"></i>`;
+      }
+      
+      const restrictedIcon = (isAdmin && s.access_positions !== 'All' && s.access_positions !== undefined)
+         ? `<div class="absolute top-2 left-2 bg-slate-900/90 border border-slate-700 rounded-md p-1.5 z-10 shadow-lg shadow-black/50" title="Menu Tersembunyi (Khusus)"><i data-lucide="eye-off" class="w-3.5 h-3.5 text-red-400"></i></div>` : '';
+         
+      return `<div class="menu-card bg-slate-800 rounded-2xl overflow-hidden border border-slate-700 cursor-pointer group relative aspect-square flex flex-col" data-bid="${s.__backendId}">
+        <div class="flex-1 bg-slate-700/50 flex items-center justify-center overflow-hidden relative">
+          ${restrictedIcon}
+          ${renderImg}
+          ${isAdmin ? `<button class="edit-sub absolute top-2 right-2 bg-slate-900/90 hover:bg-cyan-600/90 rounded-md p-1.5 opacity-0 group-hover:opacity-100 transition-all z-10 shadow-lg"><i data-lucide="edit" class="w-3.5 h-3.5 text-slate-200"></i></button>` : ''}
+        </div>
+        <div class="p-1.5 sm:p-2 text-center h-10 sm:h-11 flex items-center justify-center">
+          <p class="text-slate-200 group-hover:text-cyan-300 font-medium text-[10px] sm:text-xs line-clamp-2 leading-[1.2] transition-colors">${s.name}</p>
+        </div>
+      </div>`;
+    }).join('');
+
+    grid.querySelectorAll('.menu-card').forEach(el => {
+      el.onclick = (e) => {
+        if (e.target.closest('.edit-sub')) {
+          const item = allMenus.find(m => m.__backendId === el.dataset.bid);
+          if (item) openEdit(item); return;
+        }
+        const item = allMenus.find(m => m.__backendId === el.dataset.bid);
+        if (item) {
+            if(!checkAccess(item)) return;
+            const hasChildren = allMenus.some(m => m.parent_id === item.id);
+            if (hasChildren) openSubmenu(item);
+            else if (item.url) window.open(item.url, '_blank', 'noopener,noreferrer');
+        }
+      };
+    });
+    
+    overlay.classList.remove('hidden');
+    lucide.createIcons();
+  }
+
+  document.getElementById('submenu-close').onclick = () => showDashboard();
+  document.getElementById('submenu-back-btn').onclick = () => history.back();
+  document.getElementById('submenu-dash-btn').onclick = () => showDashboard();
+
+  document.getElementById('f-visibility').onchange = (e) => {
+      const isRestricted = e.target.value === 'restricted';
+      document.getElementById('access-section').classList.toggle('hidden', !isRestricted);
+  };
+
+  function openModal(edit = null) {
+    history.pushState({ view: 'modal_menu' }, '');
+    editingItem = edit;
+    imageUrl = edit?.image_url || '';
+    
+    document.getElementById('modal-title').textContent = edit ? 'Edit Menu' : 'Add Menu';
+    document.getElementById('f-name').value = edit?.name || '';
+    document.getElementById('f-url').value = edit?.url || '';
+    document.getElementById('f-image').value = edit?.image_url || '';
+    document.getElementById('f-order').value = edit && edit.order !== undefined ? edit.order : allMenus.length + 1;
+    
+    const accessPos = edit?.access_positions;
+    if (!accessPos || accessPos === 'All' || accessPos === '[]') {
+        document.getElementById('f-visibility').value = 'public';
+        document.getElementById('access-section').classList.add('hidden');
+    } else {
+        document.getElementById('f-visibility').value = 'restricted';
+        document.getElementById('access-section').classList.remove('hidden');
+    }
+    setAccessPositions(accessPos);
+
+    document.getElementById('btn-delete').classList.toggle('hidden', !edit);
+    document.getElementById('btn-duplicate').classList.toggle('hidden', !edit);
+    document.getElementById('form-msg').classList.add('hidden');
+
+    if (imageUrl) {
+      document.getElementById('img-preview').src = getSrcFromImgTag(imageUrl);
+      document.getElementById('img-preview-wrap').classList.remove('hidden');
+    } else {
+      document.getElementById('img-preview-wrap').classList.add('hidden');
+    }
+
+    const sel = document.getElementById('f-parent');
+    let optionsHtml = '<option value="">— None (Main Menu) —</option>';
+    function buildMenuTree(parentId, prefix) {
+        const children = allMenus.filter(m => (m.parent_id || '') === parentId);
+        children.forEach(m => {
+            if (edit && m.__backendId === edit.__backendId) return;
+            const isSelected = edit && edit.parent_id === m.id ? 'selected' : '';
+            optionsHtml += `<option value="${m.id}" ${isSelected}>${prefix}${m.name}</option>`;
+            buildMenuTree(m.id, prefix + '— ');
+         });
+    }
+    buildMenuTree('', '');
+    sel.innerHTML = optionsHtml;
+    document.getElementById('modal').classList.remove('hidden');
+  }
+
+  function openEdit(item) { openModal(item); }
+  document.getElementById('btn-add').onclick = () => openModal();
+  document.getElementById('modal-close').onclick = () => history.back();
+  document.getElementById('modal').onclick = (e) => { if (e.target === e.currentTarget) history.back(); };
+
+  document.getElementById('f-image').onchange = (e) => {
+    const url = e.target.value.trim();
+    if (!url) {
+      document.getElementById('img-preview-wrap').classList.add('hidden');
+      imageUrl = ''; return;
+    }
+    imageUrl = convertGoogleDriveUrl(url);
+    document.getElementById('f-image').value = imageUrl;
+    document.getElementById('img-preview').src = getSrcFromImgTag(imageUrl);
+    document.getElementById('img-preview-wrap').classList.remove('hidden');
+  };
+
+  document.getElementById('menu-form').onsubmit = async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('btn-submit');
+      btn.disabled = true; btn.innerHTML = '<span class="animate-pulse">Saving...</span>';
+
+      const name = document.getElementById('f-name').value.trim();
+      const url = document.getElementById('f-url').value.trim();
+      const imgUrl = document.getElementById('f-image').value.trim();
+      const parentId = document.getElementById('f-parent').value;
+      const orderVal = parseInt(document.getElementById('f-order').value) || 0;
+      
+      let accessPos = 'All';
+      const isHidden = document.getElementById('f-visibility').value === 'restricted';
+      if (isHidden) accessPos = getSelectedAccessPositions();
+
+      const finalImageUrl = convertGoogleDriveUrl(imgUrl);
+
+      const record = {
+        id: editingItem?.id || Date.now().toString(36) + Math.random().toString(36).slice(2,6),
+        name, image_url: finalImageUrl, url, is_submenu: !!parentId, parent_id: parentId || '',
+        access_positions: accessPos, order: orderVal, is_hidden: isHidden
+      };
+
+      let result;
+      if (editingItem) {
+        result = await window.dataSdk.update({ ...editingItem, ...record });
+      } else {
+        if (allMenus.length >= 999) {
+          showFormMsg('Maximum 999 menus reached.', true);
+          btn.disabled = false; btn.innerHTML = '<i data-lucide="check" class="w-4 h-4"></i> Save';
+          lucide.createIcons(); return;
+        }
+        result = await window.dataSdk.create(record);
+      }
+
+      if (result.isOk) {
+        history.back();
+      } else {
+        showFormMsg('Failed to save. Try again.', true);
+      }
+      btn.disabled = false; btn.innerHTML = '<i data-lucide="check" class="w-4 h-4"></i> Save';
+      lucide.createIcons();
+  };
+
+  document.getElementById('btn-duplicate').onclick = async () => {
+    if (!editingItem) return;
+    const btn = document.getElementById('btn-duplicate');
+    btn.disabled = true; btn.innerHTML = '<span class="animate-pulse">...</span>';
+
+    const newRecord = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2,6),
+      name: editingItem.name + ' (Copy)', image_url: editingItem.image_url, url: editingItem.url,
+      is_submenu: editingItem.is_submenu, parent_id: editingItem.parent_id, access_positions: editingItem.access_positions,
+      order: allMenus.length + 1, is_hidden: editingItem.is_hidden || false
+    };
+
+    const result = await window.dataSdk.create(newRecord);
+    if (result.isOk) { history.back(); } else { showFormMsg('Failed to duplicate.', true); }
+    btn.disabled = false; btn.innerHTML = '<i data-lucide="copy" class="w-4 h-4"></i>';
+    lucide.createIcons();
+  };
+
+  document.getElementById('btn-delete').onclick = async () => {
+    if (!editingItem) return;
+    showCustomConfirm('Hapus menu ini? Semua sub-menu didalamnya juga akan terhapus.', async () => {
+        const btn = document.getElementById('btn-delete');
+        btn.disabled = true; btn.textContent = '...';
+        
+        const children = allMenus.filter(m => m.parent_id === editingItem.id);
+        for (const child of children) await window.dataSdk.delete(child);
+        
+        const result = await window.dataSdk.delete(editingItem);
+        if (result.isOk) { history.back(); } else { showFormMsg('Failed to delete.', true); }
+        btn.disabled = false; btn.innerHTML = '<i data-lucide="trash-2" class="w-4 h-4"></i>';
+        lucide.createIcons();
+    });
+  };
+
+  function showFormMsg(text, isError) {
+    const el = document.getElementById('form-msg');
+    el.textContent = text;
+    el.className = `text-center text-sm py-2 px-3 rounded-lg shrink-0 ${isError ? 'bg-red-500/20 text-red-300' : 'bg-green-500/20 text-green-300'}`;
+    el.classList.remove('hidden');
+  }
+
+  lucide.createIcons();
+  </script>
+</body>
+</html>
