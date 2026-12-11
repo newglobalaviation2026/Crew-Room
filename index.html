@@ -65,6 +65,8 @@
     #login-title { font-size:1.6rem; }
     .bg-slate-900, .bg-slate-800 { background-color:var(--panel) !important; }
     .master-input { display:block;width:100%;margin-top:.35rem;padding:.65rem;background:#201e1b;border:1px solid #554b39;border-radius:.6rem;color:white; }
+    #settings-dialog .settings-footer { position:sticky;bottom:0;background:#201c17;padding:12px 0 4px;z-index:3;border-top:1px solid #554b39; }
+    #settings-dialog button:disabled { opacity:.55;cursor:not-allowed; }
     .master-label { display:block;color:#d6d3d1;font-size:.8rem;font-weight:600; }
     #admin-controls { flex-wrap:wrap;justify-content:flex-end; }
     @media(max-width:640px){ header > div {flex-wrap:wrap;gap:12px;} #admin-controls {flex-wrap:nowrap;} }
@@ -443,15 +445,14 @@
     <label class="master-label">Secondary color<input id="s-accent2" type="color" class="master-input"></label>
     <label class="master-label">Background<input id="s-bg" type="color" class="master-input"></label>
     <label class="master-label">Panel color<input id="s-panel" type="color" class="master-input"></label>
-    <label class="master-label">Company logo (PNG/JPG)<input id="s-logo" type="file" accept="image/png,image/jpeg,image/webp" class="master-input"></label>
-    <label class="master-label">PWA icon (PNG/JPG)<input id="s-icon" type="file" accept="image/png,image/jpeg,image/webp" class="master-input"></label>
+    <label class="master-label">Company logo (PNG/JPG/WebP)<input id="s-logo" type="file" accept="image/png,image/jpeg,image/webp" class="master-input"><span id="logo-status" class="block mt-1 text-xs" role="status">Choose an image to replace the current one.</span></label>
+    <label class="master-label">PWA icon (PNG/JPG/WebP)<input id="s-icon" type="file" accept="image/png,image/jpeg,image/webp" class="master-input"><span id="icon-status" class="block mt-1 text-xs" role="status">Choose an image to replace the current one.</span></label>
     </div>
     <div class="flex items-center gap-4"><img id="logo-preview" class="w-20 h-20 object-contain rounded-xl" alt="Logo"><img id="icon-preview" class="w-16 h-16 object-contain rounded-xl" alt="PWA icon"><button type="button" id="reset-logos" class="text-xs underline">Reset images</button></div>
     <label class="master-label">Rank choices (one per line)<textarea id="s-ranks" class="master-input" rows="5"></textarea></label>
     <p class="text-xs text-slate-400">Database project: <span id="project-label"></span>. For another company, deploy a separate copy with its own project configuration. No credentials are stored here.</p>
-    <p id="settings-msg" class="text-sm text-cyan-400" role="status"></p>
-    <button class="premium-gradient rounded-xl py-3 w-full font-semibold text-white" type="submit">Save application settings</button>
     <label class="master-label">Import branding template (JSON)<input id="import-brand" type="file" accept=".json,application/json" class="master-input"></label><button type="button" id="export-brand" class="w-full border border-slate-600 p-2 rounded-lg text-sm">Export branding template</button>
+    <div class="settings-footer"><p id="settings-msg" class="text-sm text-cyan-400 mb-2" role="status"></p><button id="save-settings" class="premium-gradient rounded-xl py-3 w-full font-semibold text-white" type="submit">Save application settings</button></div>
   </form>
 </dialog>
 <script type="module">
@@ -507,7 +508,13 @@
     ctx.drawImage(img,(size-img.width*scale)/2,(size-img.height*scale)/2,img.width*scale,img.height*scale);
     return await new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('Image conversion failed')),'image/png'));
   }
-  async function fileData(file){const url=URL.createObjectURL(file);try{const blob=await resizeImage(url,512);if(blob.size>250000)throw Error('Image too large after conversion. Choose a simpler logo.');return await new Promise((r,j)=>{const reader=new FileReader();reader.onload=()=>r(reader.result);reader.onerror=j;reader.readAsDataURL(blob);});}finally{URL.revokeObjectURL(url);}}
+  async function fileData(file){const url=URL.createObjectURL(file);try{
+    for(const size of [512,448,384,320,256,192]){
+      const blob=await resizeImage(url,size);
+      if(blob.size<=250000)return await new Promise((r,j)=>{const reader=new FileReader();reader.onload=()=>r(reader.result);reader.onerror=j;reader.readAsDataURL(blob);});
+    }
+    throw Error('Unable to compress this image. Please choose another PNG, JPG or WebP image.');
+  }finally{URL.revokeObjectURL(url);}}
   if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(syncManifest).catch(console.warn);
   let installPrompt=null;
   window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;if(isAdmin)byId('btn-install').classList.remove('hidden');});
@@ -999,21 +1006,30 @@
     const btn=byId('btn-eu-submit');btn.disabled=true;
     try{await updateDoc(doc(usersRef,p.id),{name:byId('eu-name').value.trim(),rank:byId('eu-rank').value,role:isSuper?byId('eu-role').value:'user',rule:byId('eu-rule').value,position:byId('eu-pos').value,active:byId('eu-active').value==='true'});history.back();}catch(err){message('eu-form-msg',err.code||'Update failed');}finally{btn.disabled=false;}
   };
+  const imageState={logo:{token:0,busy:false,error:false},icon:{token:0,busy:false,error:false}};
+  let savingSettings=false;
+  function refreshSaveState(){const blocked=Object.values(imageState).some(x=>x.busy||x.error);byId('save-settings').disabled=savingSettings||blocked;byId('export-brand').disabled=savingSettings||blocked;byId('import-brand').disabled=savingSettings||blocked;byId('reset-logos').disabled=savingSettings;for(const type of ['logo','icon'])byId('s-'+type).disabled=savingSettings;}
+  function imageStatus(type,text,error=false){byId(type+'-status').textContent=text;byId(type+'-status').style.color=error?'#fca5a5':'#a7f3d0';}
+  function clearImageState(type,text){const state=imageState[type];state.token++;state.busy=false;state.error=false;byId('s-'+type).value='';imageStatus(type,text);}
   byId('btn-settings').onclick=()=>{
     if(!isSuper)return;
     ['company','title','subtitle','tagline','pwaName','pwaShort','accent','accent2','bg','panel'].forEach(k=>byId('s-'+k).value=brand[k]);
     byId('s-ranks').value=brand.ranks.join('\n');stagedLogo=brand.logo||'';stagedIcon=brand.icon||'';
     byId('logo-preview').src=stagedLogo||'./icon-192.png';byId('icon-preview').src=stagedIcon||'./icon-192.png';
-    byId('project-label').textContent=firebaseConfig.projectId;byId('settings-msg').textContent='';
+    byId('project-label').textContent=firebaseConfig.projectId;byId('settings-msg').textContent='';for(const type of ['logo','icon'])clearImageState(type,'Choose an image to replace the current one.');refreshSaveState();
     byId('settings-dialog').showModal();
   };
   byId('close-settings').onclick=()=>byId('settings-dialog').close();
   ['logo','icon'].forEach(type=>byId('s-'+type).onchange=async e=>{
-    if(!e.target.files[0])return;try{const data=await fileData(e.target.files[0]);if(type==='logo')stagedLogo=data;else stagedIcon=data;byId(type+'-preview').src=data;}catch(err){byId('settings-msg').textContent=err.message;}
+    const file=e.target.files[0];if(!file)return;const state=imageState[type],token=++state.token;state.busy=true;state.error=false;
+    imageStatus(type,'Processing image…');byId('settings-msg').textContent='Preparing image. Please wait.';refreshSaveState();
+    try{const data=await fileData(file);if(token!==state.token)return;if(type==='logo')stagedLogo=data;else stagedIcon=data;byId(type+'-preview').src=data;imageStatus(type,'Image ready. Save application settings to apply.');}
+    catch(err){if(token!==state.token)return;state.error=true;e.target.value='';imageStatus(type,'Cannot load this image. Select another PNG/JPG/WebP or reset images.',true);}
+    finally{if(token===state.token){state.busy=false;const states=Object.values(imageState);byId('settings-msg').textContent=states.some(x=>x.error)?'Image not ready. Select another image or reset images.':states.some(x=>x.busy)?'Preparing image. Please wait.':'Image ready. Click Save application settings.';refreshSaveState();}}
   });
-  byId('reset-logos').onclick=()=>{stagedLogo=stagedIcon='';byId('logo-preview').src=byId('icon-preview').src='./icon-192.png';};
+  byId('reset-logos').onclick=()=>{stagedLogo=stagedIcon='';for(const type of ['logo','icon']){clearImageState(type,'Default image selected.');byId(type+'-preview').src='./icon-192.png';}byId('settings-msg').textContent='Default images selected. Save to apply.';refreshSaveState();};
   function readBrandForm(){const draft={};['company','title','subtitle','tagline','pwaName','pwaShort','accent','accent2','bg','panel'].forEach(k=>draft[k]=byId('s-'+k).value.trim());draft.ranks=[...new Set(byId('s-ranks').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean))];if(!draft.ranks.length)draft.ranks=['-'];return {...draft,logo:stagedLogo,icon:stagedIcon};}
-  byId('settings-form').onsubmit=async e=>{e.preventDefault();if(!isSuper)return;const btn=e.target.querySelector('button[type=submit]');btn.disabled=true;try{await setDoc(brandRef,readBrandForm());byId('settings-msg').textContent='Settings saved to database.';}catch(err){byId('settings-msg').textContent='Unable to save: '+err.code;}finally{btn.disabled=false;}};
+  byId('settings-form').onsubmit=async e=>{e.preventDefault();if(!isSuper||savingSettings||Object.values(imageState).some(x=>x.busy||x.error))return;const draft=readBrandForm();savingSettings=true;refreshSaveState();byId('settings-msg').textContent='Saving settings…';try{await setDoc(brandRef,draft);applyBrand(draft);byId('settings-msg').textContent='Settings saved to database. Branding updated.';}catch(err){byId('settings-msg').textContent='Unable to save: '+(err.code||err.message||'Please try again.');}finally{savingSettings=false;refreshSaveState();}};
   byId('import-brand').onchange=async e=>{
     if(!isSuper||!e.target.files[0])return;
     try{const d=JSON.parse(await e.target.files[0].text());
