@@ -342,6 +342,11 @@
 
       <div class="w-full md:w-[55%] border-t md:border-t-0 md:border-l border-slate-700/50 pt-6 md:pt-0 md:pl-8 flex flex-col">
        <h3 class="text-white font-semibold mb-4 text-lg flex items-center gap-2"><i data-lucide="book-open" class="w-5 h-5 text-cyan-400"></i> User Directory</h3>
+       <div class="flex flex-wrap gap-2 mb-3" role="group" aria-label="User directory filter">
+        <button id="directory-current" type="button" class="px-3 py-2 rounded-lg border border-cyan-500/40 text-cyan-300 text-xs font-semibold" aria-pressed="true">Active &amp; Pending <span id="directory-current-count"></span></button>
+        <button id="directory-disabled" type="button" class="px-3 py-2 rounded-lg border border-slate-600 text-slate-300 text-xs font-semibold" aria-pressed="false">Disabled / Removed <span id="directory-disabled-count"></span></button>
+       </div>
+       <p id="directory-msg" role="status" class="text-xs text-emerald-300 mb-2"></p>
        <div id="users-list" class="flex-1 space-y-2 overflow-y-auto custom-scrollbar pr-2 min-h-[250px] max-h-[380px]"></div>
       </div>
 
@@ -381,7 +386,7 @@
             <select id="eu-pos" class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-2 py-2 text-white focus:outline-none focus:border-cyan-500 transition text-sm"></select>
         </div>
       </div>
-      <label class="master-label">Account Status<select id="eu-active" class="master-input"><option value="true">Approved / Active</option><option value="false">Pending / Disabled</option></select></label><div class="pt-2 shrink-0">
+      <label class="master-label">Account Status<select id="eu-active" class="master-input"><option value="true">Approved / Active</option><option value="false">Disabled</option></select></label><div class="pt-2 shrink-0">
         <button type="submit" id="btn-eu-submit" class="w-full premium-gradient text-white font-semibold py-2.5 rounded-xl transition smooth-button">Update</button>
       </div>
       <div id="eu-form-msg" class="hidden text-center text-xs py-2 px-3 rounded-lg mt-1 shrink-0"></div>
@@ -539,7 +544,7 @@
   let isDataInitialized = false;
 
   let allMenus = [];
-  let allUsers = [];
+  let allUsers = [], directoryFilter='current';
   let editingItem = null;
   let imageUrl = '', menuImageToken=0, menuImageBusy=false, menuImageError=false, menuSaving=false;
   let currentView = 'login';
@@ -954,51 +959,75 @@
   document.getElementById('btn-users').onclick = () => {
     history.pushState({ view: 'modal_users' }, '');
     document.getElementById('users-modal').classList.remove('hidden');
-    renderUsersList();
+    directoryFilter='current';byId('directory-msg').textContent='';renderUsersList();
   };
 
   document.getElementById('users-modal-close').onclick = () => history.back();
   document.getElementById('users-modal').onclick = (e) => { if (e.target === e.currentTarget) history.back(); };
   document.getElementById('edit-user-modal-close').onclick = () => history.back();
 
+  function directoryStatus(user){
+    if(user.active===true)return 'Active';
+    return user.position==='Pending'?'Pending':'Disabled';
+  }
+  byId('directory-current').onclick=()=>{directoryFilter='current';renderUsersList();};
+  byId('directory-disabled').onclick=()=>{directoryFilter='disabled';renderUsersList();};
   function renderUsersList() {
     const list = document.getElementById('users-list');
-    if (allUsers.length === 0) {
-      list.innerHTML = '<div class="text-center py-10 text-slate-500 text-sm flex flex-col items-center"><i data-lucide="users-2" class="w-10 h-10 mb-2 opacity-30"></i>Belum ada pengguna terdaftar.</div>';
+    const disabled=allUsers.filter(u=>directoryStatus(u)==='Disabled');
+    const current=allUsers.filter(u=>directoryStatus(u)!=='Disabled');
+    const visible=directoryFilter==='disabled'?disabled:current;
+    byId('directory-current-count').textContent='('+current.length+')';
+    byId('directory-disabled-count').textContent='('+disabled.length+')';
+    for(const filter of ['current','disabled']){
+      const btn=byId('directory-'+filter),selected=filter===directoryFilter;
+      btn.setAttribute('aria-pressed',String(selected));
+      btn.classList.toggle('border-cyan-500/40',selected);btn.classList.toggle('text-cyan-300',selected);
+      btn.classList.toggle('border-slate-600',!selected);btn.classList.toggle('text-slate-300',!selected);
+    }
+    if (visible.length === 0) {
+      list.innerHTML = '<div class="text-center py-10 text-slate-500 text-sm flex flex-col items-center"><i data-lucide="users-2" class="w-10 h-10 mb-2 opacity-30"></i>No users in this list.</div>';
       lucide.createIcons(); return;
     }
     
-    list.innerHTML = allUsers.map(u => `
+    list.innerHTML = visible.map(u => `
       <div class="bg-slate-800/40 border border-slate-700/50 rounded-xl p-3 flex justify-between items-center group hover:bg-slate-800/80 transition">
         <div class="truncate pr-2">
           <p class="text-white text-sm font-semibold truncate">${esc(u.name)} <span class="text-cyan-400 text-[10px] ml-1 opacity-80 font-normal border border-cyan-500/30 px-1.5 py-0.5 rounded-md">${esc(u.rank)}</span></p>
-          <p class="text-slate-400 text-xs mt-1 truncate">${esc(u.email)} &bull; <span class="${u.role === 'admin' ? 'text-indigo-400' : 'text-emerald-400'} font-medium capitalize">${esc(u.role)} · ${u.active?'Active':'Pending / Disabled'}</span></p>
+          <p class="text-slate-400 text-xs mt-1 truncate">${esc(u.email)} &bull; <span class="${u.role === 'admin' ? 'text-indigo-400' : 'text-emerald-400'} font-medium capitalize">${esc(u.role)} · ${directoryStatus(u)}</span></p>
           <p class="text-slate-500 text-[10px] mt-0.5 truncate">${esc(u.position || '-')} ${u.requestedPosition && !u.active ? '· Requested: '+esc(u.requestedPosition) : ''} &bull; ${esc(u.rule || '-')}</p>
         </div>
-        <div class="flex flex-col sm:flex-row items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition shrink-0">
-          <button type="button" data-user-action="edit" data-user-id="${esc(u.__backendId)}" class="text-slate-400 hover:text-blue-400 p-2 rounded-lg hover:bg-blue-500/10 transition" title="Edit User"><i data-lucide="edit-2" class="w-4 h-4"></i></button>
-          <button type="button" data-user-action="disable" data-user-id="${esc(u.__backendId)}" class="text-slate-400 hover:text-red-400 p-2 rounded-lg hover:bg-red-500/10 transition" title="Disable User"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
-        </div>
+        ${canManage(u)?`<div class="flex flex-col sm:flex-row items-center gap-1 transition shrink-0">
+          <button type="button" data-user-action="edit" data-user-id="${esc(u.__backendId)}" class="text-slate-400 hover:text-blue-400 p-2 rounded-lg hover:bg-blue-500/10 transition" title="${directoryStatus(u)==='Disabled'?'Edit / Restore User':'Edit User'}" aria-label="${directoryStatus(u)==='Disabled'?'Edit / Restore User':'Edit User'}"><i data-lucide="edit-2" class="w-4 h-4"></i></button>
+          ${directoryStatus(u)!=='Disabled'?`<button type="button" data-user-action="disable" data-user-id="${esc(u.__backendId)}" class="text-slate-400 hover:text-red-400 p-2 rounded-lg hover:bg-red-500/10 transition" title="Remove from active directory" aria-label="Remove from active directory"><i data-lucide="trash-2" class="w-4 h-4"></i></button>`:''}
+        </div>`:''}
       </div>
     `).join('');
     lucide.createIcons();
   }
 
   byId('users-list').onclick=e=>{const b=e.target.closest('[data-user-action]');if(!b)return;if(b.dataset.userAction==='edit')window.openEditUser(b.dataset.userId);else window.deleteUserRecord(b.dataset.userId);};
-  function canManage(p){return isAdmin&&p&&p.role!=='superadmin'&&p.id!==currentUser.id&&(isSuper||p.role==='user');}
+  function canManage(p){return isAdmin&&currentUser&&p&&p.role!=='superadmin'&&p.id!==currentUser.id&&(isSuper||p.role==='user');}
   window.openEditUser=id=>{
     const p=allUsers.find(u=>u.id===id);
     if(!canManage(p)){alert('This account must be managed by its authorized administrator.');return;}
     userBeingEdited=id;
     ['name','email','rank','role','rule'].forEach(k=>byId('eu-'+k).value=p[k]||'-');
     byId('eu-pos').value=currentPositions.includes(p.position)?p.position:(currentPositions.includes(p.requestedPosition)?p.requestedPosition:currentPositions[0]);
-    byId('eu-active').value=String(p.active===true);
+    byId('eu-active').value=String(p.active===true);byId('eu-active').options[1].textContent=directoryStatus(p)==='Pending'?'Keep pending':'Disabled';
     byId('eu-role').disabled=!isSuper;
     history.pushState({view:'modal_edit_user'},'');byId('edit-user-modal').classList.remove('hidden');
   };
   window.deleteUserRecord=id=>{
     const p=allUsers.find(u=>u.id===id);if(!canManage(p))return;
-    showCustomConfirm('Disable portal access for this account? The Authentication account will be retained.',async()=>{try{await updateDoc(doc(usersRef,id),{active:false});}catch(err){dbError(err);alert('Unable to disable access.');}});
+    showCustomConfirm('Remove this user from the main Crew Room directory and disable portal access? You can restore them in Disabled / Removed. Their shared Authentication account will be retained.',async()=>{try{
+      if(!canManage(p))return;
+      // Pending is a reserved unapproved position. Move rejected applicants out of Pending;
+      // approved users retain their assigned position, and the requestedPosition remains unchanged.
+      const changes=p.position==='Pending'?{active:false,position:'Removed'}:{active:false};
+      await updateDoc(doc(usersRef,id),changes);
+      byId('directory-msg').textContent='User removed from the main directory. Access disabled.';
+    }catch(err){dbError(err);byId('directory-msg').textContent='Unable to remove user.';}});
   };
   byId('user-form').onsubmit=async e=>{
     e.preventDefault();const btn=byId('btn-user-submit');btn.disabled=true;
@@ -1014,7 +1043,7 @@
   byId('edit-user-form').onsubmit=async e=>{
     e.preventDefault();const p=allUsers.find(u=>u.id===userBeingEdited);if(!canManage(p))return;
     const btn=byId('btn-eu-submit');btn.disabled=true;
-    try{await updateDoc(doc(usersRef,p.id),{name:byId('eu-name').value.trim(),rank:byId('eu-rank').value,role:isSuper?byId('eu-role').value:'user',rule:byId('eu-rule').value,position:byId('eu-pos').value,active:byId('eu-active').value==='true'});history.back();}catch(err){message('eu-form-msg',err.code||'Update failed');}finally{btn.disabled=false;}
+    try{await updateDoc(doc(usersRef,p.id),{name:byId('eu-name').value.trim(),rank:byId('eu-rank').value,role:isSuper?byId('eu-role').value:'user',rule:byId('eu-rule').value,position:directoryStatus(p)==='Pending'&&byId('eu-active').value!=='true'?'Pending':byId('eu-pos').value,active:byId('eu-active').value==='true'});history.back();}catch(err){message('eu-form-msg',err.code||'Update failed');}finally{btn.disabled=false;}
   };
   const imageState={logo:{token:0,busy:false,error:false},icon:{token:0,busy:false,error:false}};
   let savingSettings=false;
