@@ -465,7 +465,7 @@
 <script type="module">
   import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
   import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail, deleteUser } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-  import { getFirestore, doc, collection, onSnapshot, addDoc, setDoc, getDoc, query, where, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+  import { getFirestore, doc, collection, onSnapshot, addDoc, setDoc, getDoc, getDocFromServer, query, where, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
   import { firebaseConfig, defaultBrand } from "./config.js";
   const app = initializeApp(firebaseConfig);
   const db = getFirestore(app);
@@ -479,7 +479,7 @@
   const byId = id => document.getElementById(id);
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const httpUrl = v => { try { const u = new URL(v); return ['https:','http:'].includes(u.protocol) ? u.href : ''; } catch { return ''; } };
-  let brand={...defaultBrand}, stagedLogo='', stagedIcon='', isSuper=false, stops=[], profileStop=null, registering=false;
+  let brand={...defaultBrand}, stagedLogo='', stagedIcon='', isSuper=false, stops=[], profileStop=null, registering=false, authGeneration=0, observedUid=null, explicitLogout=false, sessionChecking=false;
   function applyBrand(value) {
     brand={...defaultBrand,...value};if(!Array.isArray(brand.ranks))brand.ranks=defaultBrand.ranks;
     ['accent','accent2','bg','panel'].forEach(k=>{if(/^#[0-9a-f]{6}$/i.test(brand[k]))document.documentElement.style.setProperty('--'+k,brand[k]);});
@@ -571,6 +571,7 @@
 
   window.addEventListener('popstate', (e) => {
     const state = e.state || { view: 'app_base' };
+    if(currentUser&&['login','register','forgot'].includes(state.view)){history.replaceState({view:'dashboard'},'');showAppDashboard();return;}
     if(!currentUser && !['login','register','forgot','app_base'].includes(state.view)){loginScreen();return;}
     
     document.getElementById('modal').classList.add('hidden');
@@ -756,26 +757,43 @@
   applyBrand(defaultBrand);
   onSnapshot(brandRef,snap=>applyBrand(snap.exists()?snap.data():{}),dbError);
   onSnapshot(positionRef,snap=>{currentPositions=snap.exists()&&Array.isArray(snap.data().items)?snap.data().items.filter(p=>typeof p==='string'&&p!=='*'):DEFAULT_POSITIONS_LIST;populatePositionDropdowns();if(isAdmin)renderPositionsList();},dbError);
-  onAuthStateChanged(auth,async user=>{
+  async function validateSession(user){
+    const generation=++authGeneration, previousUid=observedUid;
+    observedUid=user?.uid||null;
     if(profileStop){profileStop();profileStop=null;}
-    clearSession();
-    if(!user){if(!registering)loginScreen();return;}
+    sessionChecking=false;clearSession();
+    if(!user){
+      if(!registering)loginScreen(previousUid&&!explicitLogout?'Your shared sign-in session ended. Sign in again; check other Global Aviation tabs if this repeats.':'');
+      return;
+    }
     if(registering)return;
-    if(!user.email){await signOut(auth);loginScreen();return;}
+    if(!user.email){await signOut(auth);return;}
+    sessionChecking=true;
+    byId('loading-text').textContent='Verifying account access…';byId('loading-screen').classList.remove('hidden');byId('login-screen').classList.add('hidden');byId('app').classList.add('hidden');
+    const stillCurrent=()=>generation===authGeneration&&auth.currentUser?.uid===user.uid;
     const ref=doc(usersRef,user.uid);
     try{
-      const snap=await getDoc(ref);
-      if(!snap.exists())await setDoc(ref,{name:user.displayName||user.email.split('@')[0],email:user.email,rank:'-',position:'Pending',rule:'Member',role:'user',active:false});
-      profileStop=onSnapshot(ref,snap=>{
+      // Do not admit users using an unverified cached profile.
+      const snap=await getDocFromServer(ref);
+      if(!stillCurrent())return;
+      if(!snap.exists()){
+        // Create the ordinary pending profile only if no profile exists on the server.
+        await setDoc(ref,{name:user.displayName||user.email.split('@')[0],email:user.email,rank:'-',position:'Pending',rule:'Member',role:'user',active:false});
+      }
+      if(!stillCurrent())return;
+      profileStop=onSnapshot(ref,{includeMetadataChanges:true},snap=>{
+        if(!stillCurrent()||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
+        sessionChecking=false;
         const p=snap.data();
-        if(!p?.active){loginScreen('Account pending approval or disabled. Contact your administrator.');return;}
+        if(!p||p.active!==true){loginScreen(p?.position==='Pending'?'Account pending administrator approval.':'Crew Room access is disabled. Contact your administrator.');return;}
         const changed=!currentUser||currentUser.role!==p.role||currentUser.position!==p.position;
         if(changed){if(byId('settings-dialog').open)byId('settings-dialog').close();['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay'].forEach(id=>byId(id).classList.add('hidden'));}
         currentUser=profileRecord(p,user.uid);isSuper=p.role==='superadmin';isAdmin=isSuper||p.role==='admin';
         if(changed){allMenus=[];allUsers=[];isDataInitialized=false;history.replaceState({view:'dashboard'},'');showAppDashboard();startData();}else{byId('dash-welcome').textContent=(isAdmin?'Admin Panel · ':'Welcome, ')+p.name;}
-      },err=>{loginScreen('Cannot access your profile. Confirm database rules.');dbError(err);});
-    }catch(e){loginScreen('Cannot access your profile. Confirm database rules.');dbError(e);}
-  });
+      },err=>{if(!stillCurrent())return;sessionChecking=false;loginScreen('Account signed in, but profile access could not be verified ('+(err.code||'database error')+'). Try again.');dbError(err);});
+    }catch(e){if(!stillCurrent())return;sessionChecking=false;loginScreen('Account signed in, but profile verification failed ('+(e.code||'database error')+'). Try again.');dbError(e);}
+  }
+  onAuthStateChanged(auth,user=>{void validateSession(user);});
 
   // ==========================================
   // EVENT LISTENERS & UI LOGIC
@@ -849,11 +867,11 @@
       if(auth.currentUser)await signOut(auth);created=(await createUserWithEmailAndPassword(auth,email,pass)).user;
       await setDoc(doc(usersRef,created.uid),{name:byId('r-name').value.trim(),email,rank:byId('r-rank').value,position:'Pending',requestedPosition:byId('r-pos').value,rule:'Member',role:'user',active:false});
       await signOut(auth);registering=false;byId('register-form').reset();byId('btn-go-login').click();message('login-error','Registration successful. Wait for administrator approval.',true);
-    }catch(err){if(created){try{await deleteUser(created);}catch{await signOut(auth).catch(()=>{});}}message('r-form-msg',err.code||'Registration failed');}finally{registering=false;btn.disabled=false;}
+    }catch(err){if(created){try{await deleteUser(created);}catch{await signOut(auth).catch(()=>{});}}message('r-form-msg',err.code==='auth/email-already-in-use'?'This email is already registered. Return to Login and use your existing password.':err.code||'Registration failed');}finally{registering=false;btn.disabled=false;}
   };
   byId('login-form').onsubmit=async e=>{
     e.preventDefault();const btn=e.target.querySelector('button[type=submit]');btn.disabled=true;
-    try{const identifier=byId('login-user').value.trim().toLowerCase();const email=identifier==='superadmin'?superAdminLoginEmail:identifier;byId('login-error').classList.add('hidden');await signInWithEmailAndPassword(auth,email,byId('login-pass').value);}
+    try{const identifier=byId('login-user').value.trim().toLowerCase();const email=identifier==='superadmin'?superAdminLoginEmail:identifier;byId('login-error').classList.add('hidden');const result=await signInWithEmailAndPassword(auth,email,byId('login-pass').value);byId('login-pass').value='';if(!currentUser&&!sessionChecking&&auth.currentUser?.uid===result.user.uid)void validateSession(result.user);}
     catch(err){message('login-error','Login failed. Check your email/username and password.');}finally{btn.disabled=false;}
   };
 
@@ -894,10 +912,10 @@
   document.getElementById('btn-logout').onclick = () => doLogout();
 
   async function doLogout(){
-    if(profileStop){profileStop();profileStop=null;}clearSession();
+    explicitLogout=true;++authGeneration;sessionChecking=false;if(profileStop){profileStop();profileStop=null;}clearSession();
     if(byId('settings-dialog').open)byId('settings-dialog').close();
     ['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay'].forEach(id=>byId(id).classList.add('hidden'));
-    await signOut(auth);byId('login-form').reset();loginScreen();
+    try{await signOut(auth);byId('login-form').reset();loginScreen();}finally{explicitLogout=false;}
   }
 
   // ==========================================
