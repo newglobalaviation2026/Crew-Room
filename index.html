@@ -214,7 +214,7 @@
    </header>
    
    <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
-    <div id="company-line" class="text-sm uppercase tracking-widest text-cyan-400 mb-2 font-semibold">GLOBAL AVIATION</div><div id="connection-status" class="text-xs text-slate-400 mb-5">Connecting to database…</div><div id="menu-grid" class="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3"></div>
+    <div id="connection-status" class="hidden text-xs text-slate-400 mb-5" role="status"></div><div id="menu-grid" class="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3"></div>
     <div id="empty-state" class="hidden text-center py-20 fade-in">
      <div class="w-24 h-24 mx-auto rounded-3xl glow-border flex items-center justify-center mb-6"><i data-lucide="layout-grid" class="w-12 h-12 text-slate-600"></i></div>
      <p class="text-slate-400 text-lg font-semibold">No menus yet</p>
@@ -486,7 +486,7 @@
     ['accent','accent2','bg','panel'].forEach(k=>{if(/^#[0-9a-f]{6}$/i.test(brand[k]))document.documentElement.style.setProperty('--'+k,brand[k]);});
     document.title=brand.company+' · '+brand.title;
     byId('login-title').textContent=brand.title; byId('login-subtitle').textContent=brand.subtitle;
-    byId('login-tagline').textContent=brand.tagline;byId('login-company').textContent=brand.company; byId('company-line').textContent=brand.company;
+    byId('login-tagline').textContent=brand.tagline;byId('login-company').textContent=brand.company;
     byId('dash-title').textContent=brand.title+' · '+brand.subtitle;
     const logo=brand.logo || './icon-192.png';
     document.querySelectorAll('img[alt="Ecrew Logo"]').forEach(img=>img.src=logo);
@@ -727,7 +727,7 @@
   function profileRecord(p,id){return {...p,__backendId:id,id};}
   function renderData(){
     isDataInitialized=true;
-    byId('connection-status').textContent='Database connected';
+    byId('connection-status').textContent='';byId('connection-status').classList.add('hidden');
     if(!byId('users-modal').classList.contains('hidden'))renderUsersList();
     if(!byId('positions-modal').classList.contains('hidden'))renderPositionsList();
     if(currentUser){
@@ -738,7 +738,7 @@
       renderMenus();
     }
   }
-  function dbError(err){console.error(err);byId('connection-status').textContent='Database access unavailable · Check configuration and access rules';}
+  function dbError(err){console.error(err);byId('connection-status').textContent='Database access unavailable · Check configuration and access rules';byId('connection-status').classList.remove('hidden');}
   function startData(){
     stops.forEach(f=>f());stops=[];allMenus=[];allUsers=[];isDataInitialized=false;
     const snapshotParts=new Map();
