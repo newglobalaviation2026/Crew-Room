@@ -7,7 +7,7 @@
   <title>Global Aviation · E-Crew</title>
   <link rel="icon" href="./icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="./icon-192.png">
-  <link id="pwa-manifest" rel="manifest" href="./manifest.webmanifest">
+  <link id="pwa-manifest" rel="manifest">
 
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
@@ -481,7 +481,15 @@
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const httpUrl = v => { try { const u = new URL(v); return ['https:','http:'].includes(u.protocol) ? u.href : ''; } catch { return ''; } };
   let brand={...defaultBrand}, stagedLogo='', stagedIcon='', isSuper=false, stops=[], profileStop=null, registering=false, authGeneration=0, observedUid=null, explicitLogout=false, sessionChecking=false;
-  function applyBrand(value) {
+  // Only a server-confirmed branding document may update installed-app assets.
+  // The previous startup write published the placeholder before Firebase responded.
+  const brandBase=new URL('./',location.href);
+  const brandStorageKey='skyops-crew-brand:'+firebaseConfig.projectId+':'+brandBase.pathname;
+  let confirmedBrand=null, brandRevision=0, brandQueue=Promise.resolve();
+  function lastBrand(){
+    try{const saved=JSON.parse(localStorage.getItem(brandStorageKey)||'null');return saved&&typeof saved==='object'&&!Array.isArray(saved)?saved:null;}catch{return null;}
+  }
+  function applyBrand(value,confirmed=false) {
     brand={...defaultBrand,...value};if(!Array.isArray(brand.ranks))brand.ranks=defaultBrand.ranks;
     ['accent','accent2','bg','panel'].forEach(k=>{if(/^#[0-9a-f]{6}$/i.test(brand[k]))document.documentElement.style.setProperty('--'+k,brand[k]);});
     document.title=brand.company+' · '+brand.title;
@@ -490,25 +498,65 @@
     byId('dash-title').textContent=brand.title+' · '+brand.subtitle;
     const logo=brand.logo || './icon-192.png';
     document.querySelectorAll('img[alt="Ecrew Logo"]').forEach(img=>img.src=logo);
-    document.querySelector('link[rel="icon"]').href=brand.icon || './icon-192.png';
-    document.querySelector('link[rel="apple-touch-icon"]').href=brand.icon || './icon-192.png';
+    const icon=brand.icon || brand.logo || './icon-192.png';
+    document.querySelector('link[rel="icon"]').href=icon;
+    document.querySelector('link[rel="apple-touch-icon"]').href=icon;
     document.querySelector('meta[name="theme-color"]').content=brand.bg;
     ['r-rank','u-rank','eu-rank'].forEach(id=>{const el=byId(id), old=el.value; el.replaceChildren(...brand.ranks.map(r=>new Option(r,r))); if(brand.ranks.includes(old))el.value=old;});
-    syncManifest().catch(console.warn);
+    if(confirmed){
+      confirmedBrand={...brand};
+      try{localStorage.setItem(brandStorageKey,JSON.stringify(confirmedBrand));}catch{}
+      queueManifest(confirmedBrand);
+    }
   }
-  async function syncManifest(){
-    if(!('serviceWorker' in navigator)||!('caches' in window))return;
-    const base=new URL('./',location.href), cache=await caches.open('skyops-brand-'+base.pathname);
-    const icons=await Promise.all([192,512].map(async size=>{
-      const path=new URL('brand-'+size+'.png',base).href;
-      const source=brand.icon || new URL('icon-'+size+'.png',base).href;
-      const blob=await resizeImage(source,size);
-      await cache.put(path,new Response(blob,{headers:{'Content-Type':'image/png'}}));
-      return {src:path,sizes:size+'x'+size,type:'image/png',purpose:'any'};
+  function queueManifest(value){
+    const revision=++brandRevision;
+    // Serialize writes; an older image conversion cannot overwrite a newer brand.
+    brandQueue=brandQueue.catch(console.warn).then(()=>syncManifest(value,revision)).catch(console.warn);
+    return brandQueue;
+  }
+  function activateManifest(version){
+    if(!navigator.serviceWorker?.controller)return;
+    const manifest=byId('pwa-manifest'), href='./manifest.webmanifest'+(version?'?brand='+version:'');
+    if(manifest.getAttribute('href')!==href)manifest.setAttribute('href',href);
+    if(version){
+      const icon='./brand-192.png?brand='+version;
+      document.querySelector('link[rel="icon"]').href=icon;
+      document.querySelector('link[rel="apple-touch-icon"]').href=icon;
+    }
+  }
+  async function syncManifest(value,revision){
+    if(revision!==brandRevision)return;
+    if(!('serviceWorker' in navigator)||!('caches' in window)){
+      // Do not advertise the placeholder manifest when a custom image exists.
+      if(!value.icon&&!value.logo)byId('pwa-manifest').href='./manifest.webmanifest';
+      return;
+    }
+    const base=brandBase, cache=await caches.open('skyops-brand-'+base.pathname);
+    const source=value.icon || value.logo || '';
+    const imageKey=JSON.stringify([source,value.pwaName,value.pwaShort,value.tagline,value.bg]);
+    const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(imageKey));
+    const version='v2-'+Array.from(new Uint8Array(bytes)).map(n=>n.toString(16).padStart(2,'0')).join('').slice(0,24);
+    const images=await Promise.all([192,512].map(async size=>{
+      const path=new URL('brand-'+size+'.png',base);
+      const url=new URL(path);url.searchParams.set('brand',version);
+      const stored=await cache.match(url.href);
+      const blob=stored?await stored.blob():await resizeImage(source||new URL('icon-'+size+'.png',base).href,size);
+      return {path:path.href,url:url.href,blob,size};
     }));
-    const m={id:base.href,start_url:base.href,scope:base.href,name:brand.pwaName,short_name:brand.pwaShort,description:brand.tagline,display:'standalone',theme_color:brand.bg,background_color:brand.bg,icons};
-    await cache.put(new URL('manifest.webmanifest',base).href,new Response(JSON.stringify(m),{headers:{'Content-Type':'application/manifest+json'}}));
-    byId('pwa-manifest').href='./manifest.webmanifest';
+    if(revision!==brandRevision)return;
+    // Write complete, immutable, size-specific assets before publishing the manifest.
+    for(const asset of images){
+      const response=()=>new Response(asset.blob,{headers:{'Content-Type':'image/png','Cache-Control':'public, max-age=31536000, immutable'}});
+      await cache.put(asset.url,response());
+      // Legacy aliases support clients still using the previous service worker.
+      await cache.put(asset.path,new Response(asset.blob,{headers:{'Content-Type':'image/png','Cache-Control':'no-cache'}}));
+    }
+    if(revision!==brandRevision)return;
+    const icons=images.map(({url,size})=>({src:url,sizes:size+'x'+size,type:'image/png',purpose:'any'}));
+    const m={id:base.href,start_url:base.href,scope:base.href,name:value.pwaName,short_name:value.pwaShort,description:value.tagline,display:'standalone',theme_color:value.bg,background_color:value.bg,icons};
+    await cache.put(new URL('manifest.webmanifest',base).href,new Response(JSON.stringify(m),{headers:{'Content-Type':'application/manifest+json','Cache-Control':'no-cache'}}));
+    if(revision===brandRevision)activateManifest(version);
   }
   async function resizeImage(source,size){
     const img=new Image();img.src=source;await img.decode();const canvas=document.createElement('canvas');canvas.width=canvas.height=size;
@@ -523,7 +571,14 @@
     }
     throw Error('Unable to compress this image. Please choose another PNG, JPG or WebP image.');
   }finally{URL.revokeObjectURL(url);}}
-  if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).then(syncManifest).catch(console.warn);
+  if('serviceWorker' in navigator){
+    const refreshBrandManifest=()=>{
+      if(confirmedBrand)queueManifest(confirmedBrand);
+      else if(lastBrand())activateManifest('');
+    };
+    navigator.serviceWorker.addEventListener('controllerchange',refreshBrandManifest);
+    navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).then(refreshBrandManifest).catch(console.warn);
+  }
   let installPrompt=null;
   window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;if(isAdmin)byId('btn-install').classList.remove('hidden');});
   byId('btn-install').onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;byId('btn-install').classList.add('hidden');}};
@@ -755,8 +810,17 @@
     delete: async record=>{if(!isAdmin)return {isOk:false};try{await deleteDoc(doc(menusRef,record.__backendId));return {isOk:true};}catch(e){dbError(e);return {isOk:false};}}
   };
   currentPositions=[...DEFAULT_POSITIONS_LIST];populatePositionDropdowns();
-  applyBrand(defaultBrand);
-  onSnapshot(brandRef,snap=>applyBrand(snap.exists()?snap.data():{}),dbError);
+  applyBrand(lastBrand()||defaultBrand);
+  onSnapshot(brandRef,{includeMetadataChanges:true},snap=>{
+    // Empty/transient cache results and pending local writes must never publish a default icon.
+    if(snap.metadata.hasPendingWrites)return;
+    if(snap.metadata.fromCache){
+      if(!confirmedBrand&&snap.exists()&&!lastBrand())applyBrand(snap.data());
+      return;
+    }
+    if(snap.exists())applyBrand(snap.data(),true);
+    else if(!lastBrand()&&!confirmedBrand)applyBrand(defaultBrand,true);
+  },dbError);
   onSnapshot(positionRef,snap=>{currentPositions=snap.exists()&&Array.isArray(snap.data().items)?snap.data().items.filter(p=>typeof p==='string'&&p!=='*'):DEFAULT_POSITIONS_LIST;populatePositionDropdowns();if(isAdmin)renderPositionsList();},dbError);
   async function validateSession(user){
     const generation=++authGeneration, previousUid=observedUid;
@@ -1087,7 +1151,7 @@
   });
   byId('reset-logos').onclick=()=>{stagedLogo=stagedIcon='';for(const type of ['logo','icon']){clearImageState(type,'Default image selected.');byId(type+'-preview').src='./icon-192.png';}byId('settings-msg').textContent='Default images selected. Save to apply.';refreshSaveState();};
   function readBrandForm(){const draft={};['company','title','subtitle','tagline','pwaName','pwaShort','accent','accent2','bg','panel'].forEach(k=>draft[k]=byId('s-'+k).value.trim());draft.ranks=[...new Set(byId('s-ranks').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean))];if(!draft.ranks.length)draft.ranks=['-'];return {...draft,logo:stagedLogo,icon:stagedIcon};}
-  byId('settings-form').onsubmit=async e=>{e.preventDefault();if(!isSuper||savingSettings||Object.values(imageState).some(x=>x.busy||x.error))return;const draft=readBrandForm();savingSettings=true;refreshSaveState();byId('settings-msg').textContent='Saving settings…';try{await setDoc(brandRef,draft);applyBrand(draft);byId('settings-msg').textContent='Settings saved to database. Branding updated.';}catch(err){byId('settings-msg').textContent='Unable to save: '+(err.code||err.message||'Please try again.');}finally{savingSettings=false;refreshSaveState();}};
+  byId('settings-form').onsubmit=async e=>{e.preventDefault();if(!isSuper||savingSettings||Object.values(imageState).some(x=>x.busy||x.error))return;const draft=readBrandForm();savingSettings=true;refreshSaveState();byId('settings-msg').textContent='Saving settings…';try{await setDoc(brandRef,draft);applyBrand(draft,true);byId('settings-msg').textContent='Settings saved to database. Branding updated.';}catch(err){byId('settings-msg').textContent='Unable to save: '+(err.code||err.message||'Please try again.');}finally{savingSettings=false;refreshSaveState();}};
   byId('import-brand').onchange=async e=>{
     if(!isSuper||!e.target.files[0])return;
     try{const d=JSON.parse(await e.target.files[0].text());
@@ -1451,3 +1515,4 @@
   </script>
 </body>
 </html>
+
