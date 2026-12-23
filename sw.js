@@ -12,12 +12,14 @@ self.addEventListener('fetch', event => {
       if(file==='manifest.webmanifest')return await cache.match(canonical) || fetch(canonical,{cache:'no-store'});
       const cached=await cache.match(event.request);
       if(cached)return cached;
-      if(!url.search)return await cache.match(canonical) || fetch(canonical,{cache:'no-store'});
-      // Never serve the placeholder under a specific custom branding version.
-      return new Response('Branding asset not cached yet',{status:503,headers:{'Cache-Control':'no-store'}});
+      if(!url.search){const alias=await cache.match(canonical);if(alias)return alias;}
+      // A cache miss uses the official, static Global Aviation icon. Never cache
+      // a fallback as a custom version; the next confirmed branding sync can restore it.
+      return fetch(canonical,{cache:'no-store'});
     })());
   } else if (event.request.mode === 'navigate') {
     event.respondWith(fetch(event.request,{cache:'no-store'}).catch(()=>new Response('<!doctype html><meta name="viewport" content="width=device-width"><body style="background:#141210;color:#d4af65;font:18px system-ui;padding:30px">Offline · Please connect to the internet and reopen E-Crew.</body>',{headers:{'Content-Type':'text/html'}})));
   }
 });
+
 
