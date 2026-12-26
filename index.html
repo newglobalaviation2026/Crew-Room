@@ -1,6 +1,20 @@
 <!doctype html>
 <html class="h-full">
 <head>
+<!-- GA_FRESH_OPEN_V1: network-fresh top-level entry, preserving all app/session parameters. -->
+<script>
+(function(){
+  if(window.top!==window.self||navigator.onLine===false)return;
+  try{
+    const u=new URL(location.href), key='_ga_fresh';
+    if(u.searchParams.has(key)){u.searchParams.delete(key);history.replaceState(history.state,'',u.href);return;}
+    if(u.searchParams.has('attendance_sso'))return;
+    u.searchParams.set(key,Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
+    location.replace(u.href);
+  }catch(e){console.warn('Fresh navigation unavailable',e);}
+})();
+</script>
+
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="theme-color" content="#141210">
@@ -480,6 +494,8 @@
   const byId = id => document.getElementById(id);
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const httpUrl = v => { try { const u = new URL(v); return ['https:','http:'].includes(u.protocol) ? u.href : ''; } catch { return ''; } };
+  const gaFreshAppUrl=v=>{const safe=httpUrl(v);if(!safe)return safe;try{const u=new URL(safe);const apps=["hr-cv-personel","passenger-manifest","global-attendance-apps","leaves-global-aviation","flight-monitoring","weather-report","document-return","crew-room","crew-sign-on","flight-release","cabin-service-report-duty","crew-document","flight-following","company-document","daily-maintenance-report","consecutive-pilot","cabin-inventory","crew-mandatory"];if(u.origin==='https://newglobalaviation2026.github.io'&&apps.includes(u.pathname.split('/')[1].toLowerCase()))u.searchParams.set('_ga_fresh',Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));return u.href}catch{return safe}};
+
   let brand={...defaultBrand}, stagedLogo='', stagedIcon='', isSuper=false, stops=[], profileStop=null, registering=false, authGeneration=0, observedUid=null, explicitLogout=false, sessionChecking=false;
   // Only a server-confirmed branding document may update installed-app assets.
   // The previous startup write published the placeholder before Firebase responded.
@@ -1274,7 +1290,7 @@
         if(!checkAccess(menu)) return;
 
         if (subCount > 0) { openSubmenu(menu); }
-         else if (httpUrl(menu.url)) { window.open(httpUrl(menu.url), '_blank', 'noopener,noreferrer'); }
+         else if (httpUrl(menu.url)) { window.open(gaFreshAppUrl(menu.url), '_blank', 'noopener,noreferrer'); }
       };
     });
 
@@ -1337,7 +1353,7 @@
             if(!checkAccess(item)) return;
             const hasChildren = allMenus.some(m => m.parent_id === item.id);
             if (hasChildren) openSubmenu(item);
-            else if (httpUrl(item.url)) window.open(httpUrl(item.url), '_blank', 'noopener,noreferrer');
+            else if (httpUrl(item.url)) window.open(gaFreshAppUrl(item.url), '_blank', 'noopener,noreferrer');
         }
       };
     });
