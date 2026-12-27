@@ -471,11 +471,15 @@
     <label class="master-label">PWA icon (PNG/JPG/WebP)<input id="s-icon" type="file" accept="image/png,image/jpeg,image/webp" class="master-input"><span id="icon-status" class="block mt-1 text-xs" role="status">Choose an image to replace the current one.</span></label>
     </div>
     <div class="flex items-center gap-4"><img id="logo-preview" class="w-20 h-20 object-contain rounded-xl" alt="Logo"><img id="icon-preview" class="w-16 h-16 object-contain rounded-xl" alt="PWA icon"><button type="button" id="reset-logos" class="text-xs underline">Reset images</button></div>
-    <section class="border border-slate-600 rounded-xl p-4 space-y-2">
-      <h3 class="font-bold text-sm">Central Operational Settings</h3>
-      <p class="text-xs text-slate-400">Manage another application logo, crew register, personal signatures and aircraft register.</p>
-      <button id="central-open" type="button" class="w-full border border-amber-500/50 text-amber-200 p-2 rounded-lg text-sm">Open Central Master Data</button>
+    <section class="border border-amber-500/40 rounded-xl p-4 space-y-3">
+      <h3 class="text-sm font-bold text-amber-200">Another Application Logo</h3>
+      <p class="text-xs text-slate-400">Shared operational logo for new PDFs across integrated Global Aviation applications. Crew Room logo and home screen icon remain separate.</p>
+      <img id="ops-logo-preview" class="w-24 h-24 object-contain rounded-lg bg-white/10" alt="Shared operational logo" hidden>
+      <label class="master-label">Upload application logo (PNG/JPG/WebP)<input id="ops-logo-file" class="master-input" type="file" accept="image/png,image/jpeg,image/webp" disabled></label>
+      <button id="ops-logo-save" type="button" class="w-full border border-amber-500/50 rounded-lg p-2 text-sm font-semibold text-amber-200" disabled>Save Another Application Logo</button>
+      <p id="ops-logo-status" class="text-xs text-slate-400" role="status">Load shared branding to edit.</p>
     </section>
+    <button id="central-open" type="button" class="w-full border border-amber-500/50 text-amber-200 p-2 rounded-lg text-sm">Central Crew, Signature &amp; Aircraft Registers</button>
     <label class="master-label">Rank choices (one per line)<textarea id="s-ranks" class="master-input" rows="5"></textarea></label>
     <p class="text-xs text-slate-400">Database project: <span id="project-label"></span>. For another company, deploy a separate copy with its own project configuration. No credentials are stored here.</p>
     <label class="master-label">Import branding template (JSON)<input id="import-brand" type="file" accept=".json,application/json" class="master-input"></label><button type="button" id="export-brand" class="w-full border border-slate-600 p-2 rounded-lg text-sm">Export branding template</button>
@@ -483,17 +487,12 @@
   </form>
 </dialog>
 <dialog id="central-master-dialog" class="bg-slate-900 text-white rounded-2xl p-5 w-[min(94vw,720px)] max-h-[90vh] overflow-y-auto">
- <div class="flex justify-between items-center mb-5"><h2 class="text-xl font-bold">Central Master Data</h2><button id="central-close" type="button" class="text-slate-300 text-xl" aria-label="Close">×</button></div>
+ <div class="flex justify-between items-center mb-5"><h2 class="text-xl font-bold">Central Registers</h2><button id="central-close" type="button" class="text-slate-300 text-xl" aria-label="Close">×</button></div>
  <p id="central-msg" class="text-sm text-amber-200 mb-4" role="status"></p>
  <fieldset id="central-fields" disabled class="space-y-5">
+ 
  <section class="border border-slate-600 rounded-xl p-4 space-y-3">
- <h3 class="font-bold">Another Application Logo</h3><p class="text-xs text-slate-400">Separate from Crew Room logo and icon. Intended for operational applications and newly generated PDFs.</p>
- <img id="central-logo-preview" hidden class="w-24 h-24 object-contain rounded" alt="Operational logo">
- <label class="master-label">Upload logo<input id="central-logo-file" class="master-input" type="file" accept="image/png,image/jpeg,image/webp"></label>
- <button type="button" id="central-logo-save" class="premium-gradient rounded-lg p-2 text-sm font-bold">Save operational logo</button>
- </section>
- <section class="border border-slate-600 rounded-xl p-4 space-y-3">
- <h3 class="font-bold">Crew Register &amp; Personal Signature</h3>
+ <h3 class="font-bold">Central Crew Register &amp; Signature Register</h3>
  <label class="master-label">Select Crew Room account<select id="central-crew" class="master-input"></select></label>
  <p id="central-crew-meta" class="text-xs text-slate-400"></p>
  <label class="master-label">License number<input id="central-license" class="master-input" maxlength="80" autocomplete="off"></label>
@@ -505,7 +504,7 @@
  <button type="button" id="central-crew-sync" class="border border-slate-500 rounded-lg p-2 text-sm">Sync Crew Room names and status</button>
  </section>
  <section class="border border-slate-600 rounded-xl p-4 space-y-3">
- <h3 class="font-bold">Aircraft Register</h3>
+ <h3 class="font-bold">Central Aircraft Register</h3>
  <label class="master-label">Existing aircraft<select id="central-aircraft-list" class="master-input"></select></label>
  <label class="master-label">Aircraft registration<input id="central-reg" class="master-input uppercase" maxlength="20" placeholder="PK-XXX"></label>
  <label class="master-label">Aircraft type<input id="central-aircraft-type" class="master-input" maxlength="100"></label>
@@ -517,7 +516,7 @@
 <script type="module">
   import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
   import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail, deleteUser } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-  import { getFirestore, doc, collection, onSnapshot, addDoc, setDoc, getDoc, getDocFromServer, getDocsFromServer, serverTimestamp, writeBatch, runTransaction, query, where, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+  import { getFirestore, doc, collection, onSnapshot, addDoc, setDoc, getDoc, getDocFromServer, getDocsFromServer, writeBatch, runTransaction, serverTimestamp, query, where, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
   import { firebaseConfig, defaultBrand } from "./config.js";
   // Shared portal session. Integrated apps use this exact name and the same Firebase API key.
   const app = initializeApp(firebaseConfig,"skyops-crew-sso");
@@ -916,7 +915,7 @@
         const p=snap.data();
         if(!p||p.active!==true){loginScreen(p?.position==='Pending'?'Account pending administrator approval.':'Crew Room access is disabled. Contact your administrator.');return;}
         const changed=!currentUser||currentUser.role!==p.role||currentUser.position!==p.position;
-        if(changed){if(byId('settings-dialog').open)byId('settings-dialog').close();['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay'].forEach(id=>byId(id).classList.add('hidden'));}
+        if(changed){if(byId('central-master-dialog').open)byId('central-master-dialog').close();if(byId('settings-dialog').open)byId('settings-dialog').close();['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay'].forEach(id=>byId(id).classList.add('hidden'));}
         currentUser=profileRecord(p,user.uid);isSuper=p.role==='superadmin';isAdmin=isSuper||p.role==='admin';
         if(changed){allMenus=[];allUsers=[];isDataInitialized=false;history.replaceState({view:'dashboard'},'');showAppDashboard();startData();}else{byId('dash-welcome').textContent=(isAdmin?'Admin Panel · ':'Welcome, ')+p.name;}
       },err=>{if(!stillCurrent())return;sessionChecking=false;loginScreen('Account signed in, but profile access could not be verified ('+(err.code||'database error')+'). Try again.');dbError(err);});
@@ -1171,7 +1170,7 @@
       // Pending is a reserved unapproved position. Move rejected applicants out of Pending;
       // approved users retain their assigned position, and the requestedPosition remains unchanged.
       const changes=p.position==='Pending'?{active:false,position:'Removed'}:{active:false};
-      await updateDoc(doc(usersRef,id),changes);
+      await updateCrewAndProjection(id,changes);
       byId('directory-msg').textContent='User removed from the main directory. Access disabled.';
     }catch(err){dbError(err);byId('directory-msg').textContent='Unable to remove user.';}});
   };
@@ -1182,14 +1181,14 @@
     try{
       const email=byId('u-email').value.trim().toLowerCase();
       created=(await createUserWithEmailAndPassword(sa,email,byId('u-pass').value)).user;
-      await setDoc(doc(usersRef,created.uid),{name:byId('u-name').value.trim(),email,rank:byId('u-rank').value,position:byId('u-pos').value,rule:byId('u-rule').value,role,active:true});
+      await createCrewAndProjection(created.uid,{name:byId('u-name').value.trim(),email,rank:byId('u-rank').value,position:byId('u-pos').value,rule:byId('u-rule').value,role,active:true});
       byId('user-form').reset();message('u-form-msg','User created successfully.',true);
     }catch(err){if(created)await deleteUser(created).catch(()=>{});message('u-form-msg',err.code||'Failed to create user');}finally{await signOut(sa).catch(()=>{});await deleteApp(secondary);btn.disabled=false;}
   };
   byId('edit-user-form').onsubmit=async e=>{
     e.preventDefault();const p=allUsers.find(u=>u.id===userBeingEdited);if(!canManage(p))return;
     const btn=byId('btn-eu-submit');btn.disabled=true;
-    try{await updateDoc(doc(usersRef,p.id),{name:byId('eu-name').value.trim(),rank:byId('eu-rank').value,role:isSuper?byId('eu-role').value:'user',rule:byId('eu-rule').value,position:directoryStatus(p)==='Pending'&&byId('eu-active').value!=='true'?'Pending':byId('eu-pos').value,active:byId('eu-active').value==='true'});history.back();}catch(err){message('eu-form-msg',err.code||'Update failed');}finally{btn.disabled=false;}
+    try{await updateCrewAndProjection(p.id,{name:byId('eu-name').value.trim(),rank:byId('eu-rank').value,role:isSuper?byId('eu-role').value:'user',rule:byId('eu-rule').value,position:directoryStatus(p)==='Pending'&&byId('eu-active').value!=='true'?'Pending':byId('eu-pos').value,active:byId('eu-active').value==='true'});history.back();}catch(err){message('eu-form-msg',err.code||'Update failed');}finally{btn.disabled=false;}
   };
   const imageState={logo:{token:0,busy:false,error:false},icon:{token:0,busy:false,error:false}};
   let savingSettings=false;
@@ -1202,41 +1201,81 @@
     byId('s-ranks').value=brand.ranks.join('\n');stagedLogo=brand.logo||'';stagedIcon=brand.icon||'';
     byId('logo-preview').src=stagedLogo||'./icon-192.png?v=ga-20261223';byId('icon-preview').src=stagedIcon||'./icon-192.png?v=ga-20261223';
     byId('project-label').textContent=firebaseConfig.projectId;byId('settings-msg').textContent='';for(const type of ['logo','icon'])clearImageState(type,'Choose an image to replace the current one.');refreshSaveState();
-    byId('settings-dialog').showModal();
+    byId('settings-dialog').showModal();void loadOpsLogo();
   };
 
+  // Central operational logo uses the pre-existing, Super-admin-only branding
+  // document; no new Firestore permission or Crew Room logo change is needed.
+  const opsLogoRef=doc(db,'gaConsecutiveSettings','branding');
+  let opsLogoEpoch=0,opsLogoUid='',opsLogoRev=null,opsLogoDraft='',opsLogoBusy=false,opsLogoDirty=false;
+  const validOpsLogo=v=>typeof v==='string'&&v.length<=200000&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v);
+  const opsAuthorized=(epoch=opsLogoEpoch)=>epoch===opsLogoEpoch&&isSuper&&byId('settings-dialog').open&&!!opsLogoUid&&auth.currentUser?.uid===opsLogoUid;
+  function opsStatus(text){byId('ops-logo-status').textContent=text;}
+  function opsControls(){const active=opsAuthorized()&&opsLogoRev!==null&&!opsLogoBusy;byId('ops-logo-file').disabled=!active;byId('ops-logo-save').disabled=!active||!opsLogoDirty;}
+  function opsPreview(v){const img=byId('ops-logo-preview');img.hidden=!validOpsLogo(v);if(!img.hidden)img.src=v;else img.removeAttribute('src');}
+  function clearOpsLogo(){++opsLogoEpoch;opsLogoUid='';opsLogoRev=null;opsLogoDraft='';opsLogoBusy=false;opsLogoDirty=false;byId('ops-logo-file').value='';opsPreview('');opsControls();}
+  async function loadOpsLogo(){clearOpsLogo();if(!isSuper||!auth.currentUser)return;opsLogoUid=auth.currentUser.uid;const epoch=opsLogoEpoch;opsStatus('Loading shared application logo…');try{
+    const s=await getDocFromServer(opsLogoRef);if(!opsAuthorized(epoch))return;const d=s.exists()?s.data():null;if(d&&(!Number.isInteger(d.rev)||d.rev<1||typeof d.name!=='string'||typeof d.favicon!=='string'))throw Error('Invalid existing branding record');opsLogoRev=d?.rev||0;opsLogoDraft=validOpsLogo(d?.logo)?d.logo:'';opsPreview(opsLogoDraft);opsStatus('Upload an image and save to update the shared document logo.');
+  }catch(e){if(opsAuthorized(epoch))opsStatus('Unable to load shared branding: '+(e.code||e.message));}finally{if(opsAuthorized(epoch))opsControls();}}
+  byId('settings-dialog').addEventListener('close',clearOpsLogo);
+  byId('ops-logo-file').onchange=async e=>{const f=e.target.files?.[0];if(!opsAuthorized()||opsLogoBusy||opsLogoRev===null||!f)return;const epoch=opsLogoEpoch;opsLogoBusy=true;opsControls();opsStatus('Processing logo…');try{
+    const image=await fileData(f,[512,448,384,320,256,192],145000);if(!opsAuthorized(epoch))return;if(!validOpsLogo(image))throw Error('Invalid or oversized logo');opsLogoDraft=image;opsLogoDirty=true;opsPreview(image);opsStatus('Ready. Save Another Application Logo to apply.');
+  }catch(err){if(opsAuthorized(epoch))opsStatus('Image not saved: '+(err.message||'Choose another PNG/JPG/WebP.'));}finally{if(opsAuthorized(epoch)){opsLogoBusy=false;opsControls();}}};
+  byId('ops-logo-save').onclick=async()=>{if(!opsAuthorized()||opsLogoBusy||!opsLogoDirty||!validOpsLogo(opsLogoDraft))return;const epoch=opsLogoEpoch,uid=opsLogoUid,rev=opsLogoRev,image=opsLogoDraft;opsLogoBusy=true;opsControls();opsStatus('Saving shared operational logo…');try{
+    await runTransaction(db,async tx=>{const s=await tx.get(opsLogoRef),d=s.exists()?s.data():null;if(!opsAuthorized(epoch))throw Error('Session changed');if((d?.rev||0)!==rev)throw Error('Branding changed elsewhere. Close settings and reopen.');tx.set(opsLogoRef,{name:d?.name||'Pilot Consecutive Days',logo:image,favicon:d?.favicon||'',rev:rev+1,createdAt:d?.createdAt||serverTimestamp(),createdBy:d?.createdBy||uid,updatedAt:serverTimestamp(),updatedBy:uid});});
+    if(opsAuthorized(epoch)){opsLogoRev=rev+1;opsLogoDirty=false;byId('ops-logo-file').value='';opsStatus('Shared application logo saved. Newly generated PDFs use the latest logo.');}
+  }catch(e){if(opsAuthorized(epoch))opsStatus('Save failed: '+(e.code||e.message));}finally{if(opsAuthorized(epoch)){opsLogoBusy=false;opsControls();}}};
+
   // CENTRAL MASTER — staged until additive Firestore rules are tested and deployed.
-  const centralBrand=doc(db,'skyopsCrewCentralSettings','moduleBranding');
   const centralCrew=collection(db,'skyopsCrewOperational');
   const centralAircraft=collection(db,'skyopsCrewAircraft');
   const centralSig=uid=>doc(db,'skyopsCrewSignatures',uid);
-  let centralOwner='',centralEpoch=0,centralLogo='',centralLogoDirty=false,centralSignature='',centralSignatureDirty=false,centralCrewLoaded='',centralBusy=false,centralRoster=new Map(),centralFleet=new Map();
+  let centralOwner='',centralEpoch=0,centralSignature='',centralSignatureDirty=false,centralCrewLoaded='',centralBusy=false,centralRoster=new Map(),centralFleet=new Map();
   const centralDialog=byId('central-master-dialog');
   const centralMsg=t=>byId('central-msg').textContent=t;
-  const centralAllowed=(e=centralEpoch)=>isSuper&&centralDialog.open&&centralOwner===auth.currentUser?.uid&&e===centralEpoch;
+  const centralAllowed=(e=centralEpoch)=>isSuper&&centralDialog.open&&!!centralOwner&&centralOwner===auth.currentUser?.uid&&e===centralEpoch;
   const centralAudit=()=>({updatedBy:centralOwner,updatedAt:serverTimestamp()});
   function centralPreview(id,v){const n=byId(id);n.hidden=!v;if(v)n.src=v;else n.removeAttribute('src');}
-  function centralReset(){centralEpoch++;centralOwner='';centralLogo=centralSignature='';centralLogoDirty=centralSignatureDirty=false;centralCrewLoaded='';centralBusy=false;centralRoster.clear();centralFleet.clear();byId('central-fields').disabled=true;byId('central-logo-file').value=byId('central-sign-file').value='';byId('central-license').value='';centralPreview('central-logo-preview','');centralPreview('central-sign-preview','');}
+  function centralReset(){centralEpoch++;centralOwner='';centralSignature='';centralSignatureDirty=false;centralCrewLoaded='';centralBusy=false;centralRoster.clear();centralFleet.clear();byId('central-fields').disabled=true;byId('central-sign-file').value='';byId('central-license').value='';centralPreview('central-sign-preview','');}
   function centralOptions(id,entries,label){const el=byId(id);el.replaceChildren(new Option(label,''));for(const [v,t] of entries)el.append(new Option(t,v));}
   function centralFleetOptions(){centralOptions('central-aircraft-list',[...centralFleet].sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>[k,k+' · '+v.type+(v.active?'':' (Disabled)')]),'Add new aircraft');}
   async function centralWork(fn){if(!centralAllowed()||centralBusy)return;const e=centralEpoch;centralBusy=true;byId('central-fields').disabled=true;try{await fn(e);}catch(err){if(centralAllowed(e))centralMsg('Unable to complete: '+(err.code||err.message||'Unknown error'));}finally{if(centralAllowed(e)){centralBusy=false;byId('central-fields').disabled=false;}}}
   byId('central-open').onclick=async()=>{if(!isSuper||!auth.currentUser)return;centralReset();centralOwner=auth.currentUser.uid;centralDialog.showModal();const e=centralEpoch;centralMsg('Loading verified master data…');try{
-    const [b,r,a,p]=await Promise.all([getDocFromServer(centralBrand),getDocsFromServer(centralCrew),getDocsFromServer(centralAircraft),getDocsFromServer(usersRef)]);
-    if(!centralAllowed(e))return;centralLogo=b.exists()?b.data().logo||'':'';centralPreview('central-logo-preview',centralLogo);centralRoster=new Map(r.docs.map(d=>[d.id,d.data()]));centralFleet=new Map(a.docs.map(d=>[d.id,d.data()]));
+    const [r,a,p]=await Promise.all([getDocsFromServer(centralCrew),getDocsFromServer(centralAircraft),getDocsFromServer(usersRef)]);
+    if(!centralAllowed(e))return;centralRoster=new Map(r.docs.map(d=>[d.id,d.data()]));centralFleet=new Map(a.docs.map(d=>[d.id,d.data()]));
     centralOptions('central-crew',p.docs.filter(d=>d.data().active===true).sort((a,b)=>String(a.data().name).localeCompare(String(b.data().name))).map(d=>[d.id,d.data().name+' · '+d.data().position]),'Select active crew');centralFleetOptions();centralMsg('Master data loaded.');byId('central-fields').disabled=false;
   }catch(err){if(centralAllowed(e))centralMsg('Master access unavailable: '+(err.code||err.message)+'. Existing application settings are unchanged.');}};
-  byId('central-close').onclick=()=>centralDialog.close();centralDialog.addEventListener('close',centralReset);
-  byId('central-logo-file').onchange=()=>centralWork(async e=>{const f=byId('central-logo-file').files[0];if(!f)return;const v=await fileData(f,[512,448,384,320,256,192],190000);if(!centralAllowed(e))return;centralLogo=v;centralLogoDirty=true;centralPreview('central-logo-preview',v);centralMsg('Logo ready. Save to apply.');});
-  byId('central-logo-save').onclick=()=>centralWork(async e=>{if(!centralLogoDirty)return centralMsg('Choose a new logo first.');await setDoc(centralBrand,{logo:centralLogo,...centralAudit()});if(centralAllowed(e)){centralLogoDirty=false;centralMsg('Operational logo saved.');}});
+  byId('central-close').onclick=()=>{if(!centralBusy&&(!centralSignatureDirty||confirm('Discard unsaved signature changes?')))centralDialog.close();};
+  centralDialog.addEventListener('cancel',e=>{if(centralBusy||(centralSignatureDirty&&!confirm('Discard unsaved signature changes?')))e.preventDefault();});centralDialog.addEventListener('close',centralReset);
   byId('central-crew').onchange=()=>centralWork(async e=>{const uid=byId('central-crew').value;centralCrewLoaded='';centralSignature='';centralSignatureDirty=false;centralPreview('central-sign-preview','');byId('central-sign-file').value='';byId('central-license').value='';byId('central-crew-meta').textContent='';if(!uid)return;const [p,s]=await Promise.all([getDocFromServer(doc(usersRef,uid)),getDocFromServer(centralSig(uid))]);if(!centralAllowed(e)||!p.exists()||p.data().active!==true)return;centralCrewLoaded=uid;byId('central-license').value=centralRoster.get(uid)?.licenseNo||'';byId('central-crew-meta').textContent=p.data().rank+' · '+p.data().position;centralSignature=s.exists()?s.data().signature||'':'';centralPreview('central-sign-preview',centralSignature);centralMsg('Account selected.');});
   byId('central-sign-file').onchange=()=>centralWork(async e=>{if(!centralCrewLoaded)return centralMsg('Select an active crew account first.');const f=byId('central-sign-file').files[0];if(!f)return;const v=await fileData(f,[512,448,384,320,256,192],190000);if(!centralAllowed(e))return;centralSignature=v;centralSignatureDirty=true;centralPreview('central-sign-preview',v);centralMsg('Signature ready. Save selected crew to apply.');});
   byId('central-sign-clear').onclick=()=>{if(!centralAllowed()||!centralCrewLoaded||!confirm('Remove the stored signature for this selected account? Existing signed PDF documents will not be changed.'))return;centralSignature='';centralSignatureDirty=true;centralPreview('central-sign-preview','');centralMsg('Save selected crew to confirm removal.');};
   function centralProjection(p,license){return {name:p.name,rank:p.rank,position:p.position,active:p.active===true,licenseNo:license,...centralAudit()};}
   byId('central-crew-save').onclick=()=>centralWork(async e=>{const uid=centralCrewLoaded;if(!uid||uid!==byId('central-crew').value)return centralMsg('Select active crew first.');const p=await getDocFromServer(doc(usersRef,uid));if(!centralAllowed(e)||!p.exists()||p.data().active!==true)return centralMsg('Account no longer active.');const data=centralProjection(p.data(),byId('central-license').value.trim());const batch=writeBatch(db);batch.set(doc(centralCrew,uid),data);if(centralSignatureDirty)batch.set(centralSig(uid),{signature:centralSignature,...centralAudit()});await batch.commit();if(centralAllowed(e)){centralRoster.set(uid,data);centralSignatureDirty=false;centralMsg('Crew saved. No report was signed.');}});
-  byId('central-crew-sync').onclick=()=>centralWork(async e=>{if(centralSignatureDirty||centralLogoDirty)return centralMsg('Save pending changes before syncing.');const p=await getDocsFromServer(usersRef);let n=0;for(const entry of p.docs){if(!centralAllowed(e))return;await runTransaction(db,async tx=>{const source=await tx.get(doc(usersRef,entry.id));const target=await tx.get(doc(centralCrew,entry.id));if(!source.exists()||!centralAllowed(e))throw new Error('Sync interrupted');const data=centralProjection(source.data(),target.exists()?target.data().licenseNo||'':'');tx.set(doc(centralCrew,entry.id),data);});n++;}if(centralAllowed(e)){const r=await getDocsFromServer(centralCrew);if(!centralAllowed(e))return;centralRoster=new Map(r.docs.map(d=>[d.id,d.data()]));centralMsg(n+' crew entries synchronized. Licenses and signatures preserved.');}});
+  byId('central-crew-sync').onclick=()=>centralWork(async e=>{if(centralSignatureDirty)return centralMsg('Save pending changes before syncing.');const p=await getDocsFromServer(usersRef);let n=0;for(const entry of p.docs){if(!centralAllowed(e))return;await runTransaction(db,async tx=>{const source=await tx.get(doc(usersRef,entry.id));const target=await tx.get(doc(centralCrew,entry.id));if(!source.exists()||!centralAllowed(e))throw new Error('Sync interrupted');const data=centralProjection(source.data(),target.exists()?target.data().licenseNo||'':'');tx.set(doc(centralCrew,entry.id),data);});n++;}if(centralAllowed(e)){const r=await getDocsFromServer(centralCrew);if(!centralAllowed(e))return;centralRoster=new Map(r.docs.map(d=>[d.id,d.data()]));centralMsg(n+' crew entries synchronized. Licenses and signatures preserved.');}});
   byId('central-aircraft-list').onchange=()=>{const k=byId('central-aircraft-list').value,v=centralFleet.get(k);byId('central-reg').value=k;byId('central-reg').readOnly=!!k;byId('central-aircraft-type').value=v?.type||'';byId('central-aircraft-active').value=String(v?.active??true);};
   byId('central-aircraft-save').onclick=()=>centralWork(async e=>{const reg=byId('central-reg').value.trim().toUpperCase(),type=byId('central-aircraft-type').value.trim(),active=byId('central-aircraft-active').value==='true';if(!/^[A-Z0-9-]{2,20}$/.test(reg)||!type)return centralMsg('Enter a valid aircraft registration and type.');const data={registration:reg,type,active,...centralAudit()};await setDoc(doc(centralAircraft,reg),data);if(centralAllowed(e)){centralFleet.set(reg,data);centralFleetOptions();byId('central-aircraft-list').value=reg;byId('central-aircraft-list').onchange();centralMsg('Aircraft saved.');}});
 
+
+  // Keep profile and central projection synchronized atomically. No signature data is copied.
+  async function updateCrewAndProjection(uid, changes) {
+    const actor=auth.currentUser?.uid;if(!actor||!isAdmin)throw Error('Administrator required');
+    await runTransaction(db,async tx=>{
+      const ref=doc(usersRef,uid),master=doc(centralCrew,uid);
+      const [p,old]=await Promise.all([tx.get(ref),tx.get(master)]);
+      if(!p.exists()||auth.currentUser?.uid!==actor||!isAdmin)throw Error('Session changed');
+      const next={...p.data(),...changes};
+      tx.update(ref,changes);
+      tx.set(master,{name:next.name,rank:next.rank,position:next.position,active:next.active===true,licenseNo:old.exists()?old.data().licenseNo||'':'',updatedAt:serverTimestamp(),updatedBy:actor});
+    });
+  }
+  async function createCrewAndProjection(uid,p) {
+    const actor=auth.currentUser?.uid;if(!actor||!isAdmin)throw Error('Administrator required');
+    const batch=writeBatch(db);
+    batch.set(doc(usersRef,uid),p);
+    batch.set(doc(centralCrew,uid),{name:p.name,rank:p.rank,position:p.position,active:p.active===true,licenseNo:'',updatedAt:serverTimestamp(),updatedBy:actor});
+    await batch.commit();
+  }
   byId('close-settings').onclick=()=>byId('settings-dialog').close();
   ['logo','icon'].forEach(type=>byId('s-'+type).onchange=async e=>{
     const file=e.target.files[0];if(!file)return;const state=imageState[type],token=++state.token;state.busy=true;state.error=false;
@@ -1610,7 +1649,7 @@
   lucide.createIcons();
   
 // GA_LIVE_RELEASE_V1: reload only from this application's verified safe state.
-window.gaReleaseSafeToReload=(visible)=>{try{return !!(!!currentUser&&currentView==='dashboard'&&isDataInitialized&&!sessionChecking&&!registering&&!menuSaving&&!menuImageBusy&&!savingSettings&&!Object.values(imageState).some(x=>x.busy)&&visible('app')&&['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay','settings-dialog'].every(x=>!visible(x)))}catch(_){return false}};
+window.gaReleaseSafeToReload=(visible)=>{try{return !!(!!currentUser&&currentView==='dashboard'&&isDataInitialized&&!sessionChecking&&!registering&&!menuSaving&&!menuImageBusy&&!savingSettings&&!Object.values(imageState).some(x=>x.busy)&&visible('app')&&['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay','settings-dialog','central-master-dialog'].every(x=>!visible(x)))}catch(_){return false}};
 </script>
 <script id="ga-live-release-v1">
 /* GA_LIVE_RELEASE_V1: public release check, no user data access. */
