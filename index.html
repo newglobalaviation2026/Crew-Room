@@ -9,6 +9,8 @@
     const u=new URL(location.href), key='_ga_fresh';
     if(u.searchParams.has(key)){u.searchParams.delete(key);history.replaceState(history.state,'',u.href);return;}
     if(u.searchParams.has('attendance_sso'))return;
+    // The controlling worker already uses network-first navigation.
+    if(navigator.serviceWorker?.controller?.scriptURL===new URL('./sw.js',location.href).href)return;
     u.searchParams.set(key,Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
     location.replace(u.href);
   }catch(e){console.warn('Fresh navigation unavailable',e);}
@@ -42,7 +44,9 @@
       border: 1px solid rgba(190, 151, 76, 0.3);
     }
     
-    .fade-in { animation: fadeIn 0.6s ease-out forwards; opacity: 0; }
+    .fade-in { animation: fadeIn 0.16s ease-out both; }
+    #menu-grid .menu-card { animation-delay:0s!important; }
+    @media(prefers-reduced-motion:reduce){.fade-in,.menu-card{animation:none!important;transition:none!important;opacity:1!important;}}
     @keyframes fadeIn { to { opacity: 1; } }
     
     .slide-up { animation: slideUp 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
@@ -661,7 +665,7 @@
 
   let currentUser = null;
   let isAdmin = false;
-  let isDataInitialized = false;
+  let isDataInitialized = false, menuLoadError=false, dataGeneration=0;
 
   let allMenus = [];
   let allUsers = [], directoryFilter='active';
@@ -681,7 +685,7 @@
       history.pushState({ view: 'init' }, '');
   }
 
-  function clearSession(){if(byId('central-master-dialog').open)byId('central-master-dialog').close();byId('menu-grid').replaceChildren();byId('submenu-grid').replaceChildren();currentUser=null;isAdmin=false;isSuper=false;allMenus=[];allUsers=[];isDataInitialized=false;stops.forEach(f=>f());stops=[];}
+  function clearSession(){if(byId('central-master-dialog').open)byId('central-master-dialog').close();byId('menu-grid').replaceChildren();byId('submenu-grid').replaceChildren();currentUser=null;isAdmin=false;isSuper=false;allMenus=[];allUsers=[];isDataInitialized=false;menuLoadError=false;++dataGeneration;stops.forEach(f=>f());stops=[];byId('empty-state').classList.add('hidden');}
   function loginScreen(message=''){
     clearSession();if(byId('settings-dialog').open)byId('settings-dialog').close();['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay'].forEach(id=>byId(id).classList.add('hidden'));byId('loading-screen').classList.add('hidden');byId('app').classList.add('hidden');byId('login-screen').classList.remove('hidden');
     byId('view-login').classList.remove('hidden');byId('view-register').classList.add('hidden');byId('view-forgot').classList.add('hidden');
@@ -845,7 +849,6 @@
   // ==========================================
   function profileRecord(p,id){return {...p,__backendId:id,id};}
   function renderData(){
-    isDataInitialized=true;
     byId('connection-status').textContent='';byId('connection-status').classList.add('hidden');
     if(!byId('users-modal').classList.contains('hidden'))renderUsersList();
     if(!byId('positions-modal').classList.contains('hidden'))renderPositionsList();
@@ -859,16 +862,26 @@
   }
   function dbError(err){console.error(err);byId('connection-status').textContent='Database access unavailable · Check configuration and access rules';byId('connection-status').classList.remove('hidden');}
   function startData(){
-    stops.forEach(f=>f());stops=[];allMenus=[];allUsers=[];isDataInitialized=false;
-    const snapshotParts=new Map();
-    const refs=isAdmin?[menusRef]:[query(menusRef,where('allowed','array-contains','*')),query(menusRef,where('allowed','array-contains',currentUser.position||'__none__'))];
-    refs.forEach((ref,i)=>stops.push(onSnapshot(ref,snap=>{
-      snapshotParts.set(i,snap.docs.map(d=>({...d.data(),__backendId:d.id})));
-      allMenus=[...new Map([...snapshotParts.values()].flat().map(m=>[m.__backendId,m])).values()];renderData();
-    },dbError)));
-    if(isAdmin)stops.push(onSnapshot(usersRef,snap=>{allUsers=snap.docs.map(d=>profileRecord(d.data(),d.id));renderData();},dbError));
-  }
-  window.dataSdk={
+     const generation=++dataGeneration, owner=currentUser?.id;
+     stops.forEach(f=>f());stops=[];allMenus=[];allUsers=[];isDataInitialized=false;menuLoadError=false;
+     const current=()=>generation===dataGeneration&&!!owner&&currentUser?.id===owner&&auth.currentUser?.uid===owner;
+     const snapshotParts=new Map();
+     const refs=isAdmin?[menusRef]:[query(menusRef,where('allowed','array-contains','*')),query(menusRef,where('allowed','array-contains',currentUser.position||'__none__'))];
+     const failMenus=err=>{if(!current())return;menuLoadError=true;isDataInitialized=false;allMenus=[];if(currentView==='submenu')showDashboard(true);renderMenus();dbError(err);};
+     refs.forEach((ref,i)=>stops.push(onSnapshot(ref,{includeMetadataChanges:true},snap=>{
+       if(!current()||menuLoadError||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
+       snapshotParts.set(i,snap.docs.map(d=>({...d.data(),__backendId:d.id})));
+       if(snapshotParts.size!==refs.length)return;
+       allMenus=[...new Map([...snapshotParts.values()].flat().map(m=>[m.__backendId,m])).values()];
+       isDataInitialized=true;renderData();
+     },failMenus)));
+     if(isAdmin)stops.push(onSnapshot(usersRef,{includeMetadataChanges:true},snap=>{
+       if(!current()||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
+       allUsers=snap.docs.map(d=>profileRecord(d.data(),d.id));
+       if(!byId('users-modal').classList.contains('hidden'))renderUsersList();
+     },err=>{if(current())dbError(err);}));
+   }
+   window.dataSdk={
     create: async record=>{if(!isAdmin)return {isOk:false};try{await addDoc(menusRef,record);return {isOk:true};}catch(e){dbError(e);return {isOk:false};}},
     update: async record=>{if(!isAdmin)return {isOk:false};try{const {__backendId,...data}=record;await updateDoc(doc(menusRef,__backendId),data);return {isOk:true};}catch(e){dbError(e);return {isOk:false};}},
     delete: async record=>{if(!isAdmin)return {isOk:false};try{await deleteDoc(doc(menusRef,record.__backendId));return {isOk:true};}catch(e){dbError(e);return {isOk:false};}}
@@ -910,7 +923,7 @@
         await setDoc(ref,{name:user.displayName||user.email.split('@')[0],email:user.email,rank:'-',position:'Pending',rule:'Member',role:'user',active:false});
       }
       if(!stillCurrent())return;
-      profileStop=onSnapshot(ref,{includeMetadataChanges:true},snap=>{
+      const acceptProfile=snap=>{
         if(!stillCurrent()||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
         sessionChecking=false;
         const p=snap.data();
@@ -918,8 +931,11 @@
         const changed=!currentUser||currentUser.role!==p.role||currentUser.position!==p.position;
         if(changed){if(byId('central-master-dialog').open)byId('central-master-dialog').close();if(byId('settings-dialog').open)byId('settings-dialog').close();['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay'].forEach(id=>byId(id).classList.add('hidden'));}
         currentUser=profileRecord(p,user.uid);isSuper=p.role==='superadmin';isAdmin=isSuper||p.role==='admin';
-        if(changed){allMenus=[];allUsers=[];isDataInitialized=false;history.replaceState({view:'dashboard'},'');showAppDashboard();startData();}else{byId('dash-welcome').textContent=(isAdmin?'Admin Panel · ':'Welcome, ')+p.name;}
-      },err=>{if(!stillCurrent())return;sessionChecking=false;loginScreen('Account signed in, but profile access could not be verified ('+(err.code||'database error')+'). Try again.');dbError(err);});
+        if(changed){allMenus=[];allUsers=[];isDataInitialized=false;menuLoadError=false;history.replaceState({view:'dashboard'},'');showAppDashboard();startData();}else{byId('dash-welcome').textContent=isAdmin?`🔐 ${isSuper?'Super Admin':'Admin'} Panel - Welcome, ${p.name}`:`✈️ Welcome, ${p.rank&&p.rank!=='-'?p.rank+' ':''}${p.name}!`;}
+      };
+       // The initial getDocFromServer result is already authoritative.
+       if(snap.exists())acceptProfile(snap);
+       profileStop=onSnapshot(ref,{includeMetadataChanges:true},acceptProfile,err=>{if(!stillCurrent())return;sessionChecking=false;loginScreen('Account signed in, but profile access could not be verified ('+(err.code||'database error')+'). Try again.');dbError(err);});
     }catch(e){if(!stillCurrent())return;sessionChecking=false;loginScreen('Account signed in, but profile verification failed ('+(e.code||'database error')+'). Try again.');dbError(e);}
   }
   onAuthStateChanged(auth,user=>{void validateSession(user);});
@@ -1322,6 +1338,10 @@
     const empty = document.getElementById('empty-state');
     
     if (!isDataInitialized) {
+        empty.classList.add('hidden');
+        if(menuLoadError){grid.replaceChildren();return;}
+        if(grid.dataset.loading==='1'&&grid.children.length&&!grid.querySelector('[data-id]'))return;
+        grid.dataset.loading='1';
         grid.innerHTML = Array(12).fill().map((_, i) => `
           <div class="menu-card bg-slate-800 rounded-2xl overflow-hidden border border-slate-700 aspect-square flex flex-col animate-pulse" style="animation-delay: ${i * 0.05}s">
             <div class="flex-1 bg-slate-700/30"></div>
@@ -1332,6 +1352,7 @@
         return;
     }
 
+    delete grid.dataset.loading;
     const mainMenus = allMenus
         .filter(m => !m.parent_id)
         .sort((a, b) => (a.order || 0) - (b.order || 0))
@@ -1357,7 +1378,7 @@
         card = document.createElement('div');
         card.dataset.id = menu.__backendId;
         card.className = 'menu-card bg-slate-800 rounded-2xl overflow-hidden border border-slate-700 cursor-pointer relative group fade-in aspect-square flex flex-col';
-        card.style.animationDelay = `${i * 0.05}s`;
+        card.style.animationDelay = '0s';
         grid.appendChild(card);
       }
       
@@ -1366,7 +1387,7 @@
       let imgHtml;
       
       if (imageSrc) {
-          imgHtml = `<img src="${esc(imageSrc)}" alt="${esc(menu.name)}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" onerror="this.style.background='#334155';">`;
+          imgHtml = `<img src="${esc(imageSrc)}" alt="${esc(menu.name)}" decoding="async" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" onerror="this.style.background='#334155';">`;
       } else {
           imgHtml = `<i data-lucide="folder" class="w-12 h-12 text-slate-400 group-hover:text-cyan-400 group-hover:scale-110 transition-all duration-300"></i>`;
       }
@@ -1385,8 +1406,9 @@
           </div>
       `;
       
-      card.innerHTML = cardHtml;
-      card.onclick = (e) => {
+      if(card._menuMarkup!==cardHtml){card.innerHTML=cardHtml;card._menuMarkup=cardHtml;}
+       if(grid.children[i]!==card)grid.insertBefore(card,grid.children[i]||null);
+       card.onclick = (e) => {
         if (e.target.closest('.edit-btn')) { openEdit(menu); return; }
         if(!checkAccess(menu)) return;
 
