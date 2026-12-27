@@ -471,16 +471,53 @@
     <label class="master-label">PWA icon (PNG/JPG/WebP)<input id="s-icon" type="file" accept="image/png,image/jpeg,image/webp" class="master-input"><span id="icon-status" class="block mt-1 text-xs" role="status">Choose an image to replace the current one.</span></label>
     </div>
     <div class="flex items-center gap-4"><img id="logo-preview" class="w-20 h-20 object-contain rounded-xl" alt="Logo"><img id="icon-preview" class="w-16 h-16 object-contain rounded-xl" alt="PWA icon"><button type="button" id="reset-logos" class="text-xs underline">Reset images</button></div>
+    <section class="border border-slate-600 rounded-xl p-4 space-y-2">
+      <h3 class="font-bold text-sm">Central Operational Settings</h3>
+      <p class="text-xs text-slate-400">Manage another application logo, crew register, personal signatures and aircraft register.</p>
+      <button id="central-open" type="button" class="w-full border border-amber-500/50 text-amber-200 p-2 rounded-lg text-sm">Open Central Master Data</button>
+    </section>
     <label class="master-label">Rank choices (one per line)<textarea id="s-ranks" class="master-input" rows="5"></textarea></label>
     <p class="text-xs text-slate-400">Database project: <span id="project-label"></span>. For another company, deploy a separate copy with its own project configuration. No credentials are stored here.</p>
     <label class="master-label">Import branding template (JSON)<input id="import-brand" type="file" accept=".json,application/json" class="master-input"></label><button type="button" id="export-brand" class="w-full border border-slate-600 p-2 rounded-lg text-sm">Export branding template</button>
     <div class="settings-footer"><p id="settings-msg" class="text-sm text-cyan-400 mb-2" role="status"></p><button id="save-settings" class="premium-gradient rounded-xl py-3 w-full font-semibold text-white" type="submit">Save application settings</button></div>
   </form>
 </dialog>
+<dialog id="central-master-dialog" class="bg-slate-900 text-white rounded-2xl p-5 w-[min(94vw,720px)] max-h-[90vh] overflow-y-auto">
+ <div class="flex justify-between items-center mb-5"><h2 class="text-xl font-bold">Central Master Data</h2><button id="central-close" type="button" class="text-slate-300 text-xl" aria-label="Close">×</button></div>
+ <p id="central-msg" class="text-sm text-amber-200 mb-4" role="status"></p>
+ <fieldset id="central-fields" disabled class="space-y-5">
+ <section class="border border-slate-600 rounded-xl p-4 space-y-3">
+ <h3 class="font-bold">Another Application Logo</h3><p class="text-xs text-slate-400">Separate from Crew Room logo and icon. Intended for operational applications and newly generated PDFs.</p>
+ <img id="central-logo-preview" hidden class="w-24 h-24 object-contain rounded" alt="Operational logo">
+ <label class="master-label">Upload logo<input id="central-logo-file" class="master-input" type="file" accept="image/png,image/jpeg,image/webp"></label>
+ <button type="button" id="central-logo-save" class="premium-gradient rounded-lg p-2 text-sm font-bold">Save operational logo</button>
+ </section>
+ <section class="border border-slate-600 rounded-xl p-4 space-y-3">
+ <h3 class="font-bold">Crew Register &amp; Personal Signature</h3>
+ <label class="master-label">Select Crew Room account<select id="central-crew" class="master-input"></select></label>
+ <p id="central-crew-meta" class="text-xs text-slate-400"></p>
+ <label class="master-label">License number<input id="central-license" class="master-input" maxlength="80" autocomplete="off"></label>
+ <img id="central-sign-preview" hidden alt="Selected crew signature" class="w-48 h-20 object-contain bg-white rounded">
+ <label class="master-label">Upload personal signature<input id="central-sign-file" class="master-input" type="file" accept="image/png,image/jpeg,image/webp"></label>
+ <button type="button" id="central-sign-clear" class="text-xs underline">Remove stored signature</button>
+ <p class="text-xs text-slate-400">Storing a signature does not authorize signing documents. Reports must still be signed only by the assigned account.</p>
+ <button type="button" id="central-crew-save" class="premium-gradient rounded-lg p-2 text-sm font-bold">Save selected crew</button>
+ <button type="button" id="central-crew-sync" class="border border-slate-500 rounded-lg p-2 text-sm">Sync Crew Room names and status</button>
+ </section>
+ <section class="border border-slate-600 rounded-xl p-4 space-y-3">
+ <h3 class="font-bold">Aircraft Register</h3>
+ <label class="master-label">Existing aircraft<select id="central-aircraft-list" class="master-input"></select></label>
+ <label class="master-label">Aircraft registration<input id="central-reg" class="master-input uppercase" maxlength="20" placeholder="PK-XXX"></label>
+ <label class="master-label">Aircraft type<input id="central-aircraft-type" class="master-input" maxlength="100"></label>
+ <label class="master-label">Status<select id="central-aircraft-active" class="master-input"><option value="true">Active</option><option value="false">Disabled</option></select></label>
+ <button type="button" id="central-aircraft-save" class="premium-gradient rounded-lg p-2 text-sm font-bold">Save aircraft</button>
+ </section>
+ </fieldset>
+</dialog>
 <script type="module">
   import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
   import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail, deleteUser } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-  import { getFirestore, doc, collection, onSnapshot, addDoc, setDoc, getDoc, getDocFromServer, query, where, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+  import { getFirestore, doc, collection, onSnapshot, addDoc, setDoc, getDoc, getDocFromServer, getDocsFromServer, serverTimestamp, writeBatch, runTransaction, query, where, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
   import { firebaseConfig, defaultBrand } from "./config.js";
   // Shared portal session. Integrated apps use this exact name and the same Firebase API key.
   const app = initializeApp(firebaseConfig,"skyops-crew-sso");
@@ -644,7 +681,7 @@
       history.pushState({ view: 'init' }, '');
   }
 
-  function clearSession(){byId('menu-grid').replaceChildren();byId('submenu-grid').replaceChildren();currentUser=null;isAdmin=false;isSuper=false;allMenus=[];allUsers=[];isDataInitialized=false;stops.forEach(f=>f());stops=[];}
+  function clearSession(){if(byId('central-master-dialog').open)byId('central-master-dialog').close();byId('menu-grid').replaceChildren();byId('submenu-grid').replaceChildren();currentUser=null;isAdmin=false;isSuper=false;allMenus=[];allUsers=[];isDataInitialized=false;stops.forEach(f=>f());stops=[];}
   function loginScreen(message=''){
     clearSession();if(byId('settings-dialog').open)byId('settings-dialog').close();['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay'].forEach(id=>byId(id).classList.add('hidden'));byId('loading-screen').classList.add('hidden');byId('app').classList.add('hidden');byId('login-screen').classList.remove('hidden');
     byId('view-login').classList.remove('hidden');byId('view-register').classList.add('hidden');byId('view-forgot').classList.add('hidden');
@@ -1167,6 +1204,39 @@
     byId('project-label').textContent=firebaseConfig.projectId;byId('settings-msg').textContent='';for(const type of ['logo','icon'])clearImageState(type,'Choose an image to replace the current one.');refreshSaveState();
     byId('settings-dialog').showModal();
   };
+
+  // CENTRAL MASTER — staged until additive Firestore rules are tested and deployed.
+  const centralBrand=doc(db,'skyopsCrewCentralSettings','moduleBranding');
+  const centralCrew=collection(db,'skyopsCrewOperational');
+  const centralAircraft=collection(db,'skyopsCrewAircraft');
+  const centralSig=uid=>doc(db,'skyopsCrewSignatures',uid);
+  let centralOwner='',centralEpoch=0,centralLogo='',centralLogoDirty=false,centralSignature='',centralSignatureDirty=false,centralCrewLoaded='',centralBusy=false,centralRoster=new Map(),centralFleet=new Map();
+  const centralDialog=byId('central-master-dialog');
+  const centralMsg=t=>byId('central-msg').textContent=t;
+  const centralAllowed=(e=centralEpoch)=>isSuper&&centralDialog.open&&centralOwner===auth.currentUser?.uid&&e===centralEpoch;
+  const centralAudit=()=>({updatedBy:centralOwner,updatedAt:serverTimestamp()});
+  function centralPreview(id,v){const n=byId(id);n.hidden=!v;if(v)n.src=v;else n.removeAttribute('src');}
+  function centralReset(){centralEpoch++;centralOwner='';centralLogo=centralSignature='';centralLogoDirty=centralSignatureDirty=false;centralCrewLoaded='';centralBusy=false;centralRoster.clear();centralFleet.clear();byId('central-fields').disabled=true;byId('central-logo-file').value=byId('central-sign-file').value='';byId('central-license').value='';centralPreview('central-logo-preview','');centralPreview('central-sign-preview','');}
+  function centralOptions(id,entries,label){const el=byId(id);el.replaceChildren(new Option(label,''));for(const [v,t] of entries)el.append(new Option(t,v));}
+  function centralFleetOptions(){centralOptions('central-aircraft-list',[...centralFleet].sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>[k,k+' · '+v.type+(v.active?'':' (Disabled)')]),'Add new aircraft');}
+  async function centralWork(fn){if(!centralAllowed()||centralBusy)return;const e=centralEpoch;centralBusy=true;byId('central-fields').disabled=true;try{await fn(e);}catch(err){if(centralAllowed(e))centralMsg('Unable to complete: '+(err.code||err.message||'Unknown error'));}finally{if(centralAllowed(e)){centralBusy=false;byId('central-fields').disabled=false;}}}
+  byId('central-open').onclick=async()=>{if(!isSuper||!auth.currentUser)return;centralReset();centralOwner=auth.currentUser.uid;centralDialog.showModal();const e=centralEpoch;centralMsg('Loading verified master data…');try{
+    const [b,r,a,p]=await Promise.all([getDocFromServer(centralBrand),getDocsFromServer(centralCrew),getDocsFromServer(centralAircraft),getDocsFromServer(usersRef)]);
+    if(!centralAllowed(e))return;centralLogo=b.exists()?b.data().logo||'':'';centralPreview('central-logo-preview',centralLogo);centralRoster=new Map(r.docs.map(d=>[d.id,d.data()]));centralFleet=new Map(a.docs.map(d=>[d.id,d.data()]));
+    centralOptions('central-crew',p.docs.filter(d=>d.data().active===true).sort((a,b)=>String(a.data().name).localeCompare(String(b.data().name))).map(d=>[d.id,d.data().name+' · '+d.data().position]),'Select active crew');centralFleetOptions();centralMsg('Master data loaded.');byId('central-fields').disabled=false;
+  }catch(err){if(centralAllowed(e))centralMsg('Master access unavailable: '+(err.code||err.message)+'. Existing application settings are unchanged.');}};
+  byId('central-close').onclick=()=>centralDialog.close();centralDialog.addEventListener('close',centralReset);
+  byId('central-logo-file').onchange=()=>centralWork(async e=>{const f=byId('central-logo-file').files[0];if(!f)return;const v=await fileData(f,[512,448,384,320,256,192],190000);if(!centralAllowed(e))return;centralLogo=v;centralLogoDirty=true;centralPreview('central-logo-preview',v);centralMsg('Logo ready. Save to apply.');});
+  byId('central-logo-save').onclick=()=>centralWork(async e=>{if(!centralLogoDirty)return centralMsg('Choose a new logo first.');await setDoc(centralBrand,{logo:centralLogo,...centralAudit()});if(centralAllowed(e)){centralLogoDirty=false;centralMsg('Operational logo saved.');}});
+  byId('central-crew').onchange=()=>centralWork(async e=>{const uid=byId('central-crew').value;centralCrewLoaded='';centralSignature='';centralSignatureDirty=false;centralPreview('central-sign-preview','');byId('central-sign-file').value='';byId('central-license').value='';byId('central-crew-meta').textContent='';if(!uid)return;const [p,s]=await Promise.all([getDocFromServer(doc(usersRef,uid)),getDocFromServer(centralSig(uid))]);if(!centralAllowed(e)||!p.exists()||p.data().active!==true)return;centralCrewLoaded=uid;byId('central-license').value=centralRoster.get(uid)?.licenseNo||'';byId('central-crew-meta').textContent=p.data().rank+' · '+p.data().position;centralSignature=s.exists()?s.data().signature||'':'';centralPreview('central-sign-preview',centralSignature);centralMsg('Account selected.');});
+  byId('central-sign-file').onchange=()=>centralWork(async e=>{if(!centralCrewLoaded)return centralMsg('Select an active crew account first.');const f=byId('central-sign-file').files[0];if(!f)return;const v=await fileData(f,[512,448,384,320,256,192],190000);if(!centralAllowed(e))return;centralSignature=v;centralSignatureDirty=true;centralPreview('central-sign-preview',v);centralMsg('Signature ready. Save selected crew to apply.');});
+  byId('central-sign-clear').onclick=()=>{if(!centralAllowed()||!centralCrewLoaded||!confirm('Remove the stored signature for this selected account? Existing signed PDF documents will not be changed.'))return;centralSignature='';centralSignatureDirty=true;centralPreview('central-sign-preview','');centralMsg('Save selected crew to confirm removal.');};
+  function centralProjection(p,license){return {name:p.name,rank:p.rank,position:p.position,active:p.active===true,licenseNo:license,...centralAudit()};}
+  byId('central-crew-save').onclick=()=>centralWork(async e=>{const uid=centralCrewLoaded;if(!uid||uid!==byId('central-crew').value)return centralMsg('Select active crew first.');const p=await getDocFromServer(doc(usersRef,uid));if(!centralAllowed(e)||!p.exists()||p.data().active!==true)return centralMsg('Account no longer active.');const data=centralProjection(p.data(),byId('central-license').value.trim());const batch=writeBatch(db);batch.set(doc(centralCrew,uid),data);if(centralSignatureDirty)batch.set(centralSig(uid),{signature:centralSignature,...centralAudit()});await batch.commit();if(centralAllowed(e)){centralRoster.set(uid,data);centralSignatureDirty=false;centralMsg('Crew saved. No report was signed.');}});
+  byId('central-crew-sync').onclick=()=>centralWork(async e=>{if(centralSignatureDirty||centralLogoDirty)return centralMsg('Save pending changes before syncing.');const p=await getDocsFromServer(usersRef);let n=0;for(const entry of p.docs){if(!centralAllowed(e))return;await runTransaction(db,async tx=>{const source=await tx.get(doc(usersRef,entry.id));const target=await tx.get(doc(centralCrew,entry.id));if(!source.exists()||!centralAllowed(e))throw new Error('Sync interrupted');const data=centralProjection(source.data(),target.exists()?target.data().licenseNo||'':'');tx.set(doc(centralCrew,entry.id),data);});n++;}if(centralAllowed(e)){const r=await getDocsFromServer(centralCrew);if(!centralAllowed(e))return;centralRoster=new Map(r.docs.map(d=>[d.id,d.data()]));centralMsg(n+' crew entries synchronized. Licenses and signatures preserved.');}});
+  byId('central-aircraft-list').onchange=()=>{const k=byId('central-aircraft-list').value,v=centralFleet.get(k);byId('central-reg').value=k;byId('central-reg').readOnly=!!k;byId('central-aircraft-type').value=v?.type||'';byId('central-aircraft-active').value=String(v?.active??true);};
+  byId('central-aircraft-save').onclick=()=>centralWork(async e=>{const reg=byId('central-reg').value.trim().toUpperCase(),type=byId('central-aircraft-type').value.trim(),active=byId('central-aircraft-active').value==='true';if(!/^[A-Z0-9-]{2,20}$/.test(reg)||!type)return centralMsg('Enter a valid aircraft registration and type.');const data={registration:reg,type,active,...centralAudit()};await setDoc(doc(centralAircraft,reg),data);if(centralAllowed(e)){centralFleet.set(reg,data);centralFleetOptions();byId('central-aircraft-list').value=reg;byId('central-aircraft-list').onchange();centralMsg('Aircraft saved.');}});
+
   byId('close-settings').onclick=()=>byId('settings-dialog').close();
   ['logo','icon'].forEach(type=>byId('s-'+type).onchange=async e=>{
     const file=e.target.files[0];if(!file)return;const state=imageState[type],token=++state.token;state.busy=true;state.error=false;
