@@ -247,6 +247,32 @@
      <p class="text-slate-500 text-sm mt-2">Click "Add Menu" to get started</p>
     </div>
    </main>
+<script id="ga-warm-visual-bootstrap">
+(function(){
+  // A same-tab visual-only preview: no account name, role, link, or privileged menu.
+  // This is not an authenticated dashboard; Firebase activates the real controls.
+  try{
+    const s=JSON.parse(sessionStorage.getItem('gaCrewReturnVisualV2')||'null');
+    if(!s||Date.now()-s.at>1800000||Date.now()<s.at||!Array.isArray(s.cards)||!s.cards.length)return;
+    const app=document.getElementById('app'),grid=document.getElementById('menu-grid'),loading=document.getElementById('loading-screen');
+    if(!app||!grid||!loading)return;
+    app.inert=true;app.dataset.gaBootPreview='1';
+    document.getElementById('dash-title').textContent='E-Crew · Crew Room';
+    document.getElementById('dash-welcome').textContent='Crew Room';
+    for(const item of s.cards.slice(0,24)){
+      const card=document.createElement('div');card.className='menu-card bg-slate-800 rounded-2xl overflow-hidden border border-slate-700 aspect-square flex flex-col';
+      const image=document.createElement('div');image.className='flex-1 bg-slate-700/50 flex items-center justify-center overflow-hidden';
+      const src=typeof item.image==='string'&&item.image.length<=340000&&(/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(item.image)||/^https?:\/\//i.test(item.image))?item.image:'';
+      if(src){const img=document.createElement('img');img.src=src;img.alt='';img.className='w-full h-full object-cover';image.append(img);}
+      const label=document.createElement('div');label.className='p-1.5 h-10 text-center flex items-center justify-center text-slate-200 text-xs';label.textContent=String(item.name||'').slice(0,100);
+      card.append(image,label);grid.append(card);
+    }
+    loading.classList.add('hidden');app.classList.remove('hidden');
+    window.setTimeout(()=>{if(app.dataset.gaBootPreview==='1'){delete app.dataset.gaBootPreview;grid.replaceChildren();app.classList.add('hidden');loading.classList.remove('hidden');}},8000);
+  }catch(_){}
+})();
+</script>
+
    
    <div id="submenu-overlay" class="hidden fixed inset-0 z-40 bg-slate-900 flex flex-col">
     <div class="bg-slate-800/80 border-b border-slate-700 px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between sticky top-0 gap-3 backdrop-blur-xl">
@@ -739,7 +765,7 @@
       history.pushState({ view: 'init' }, '');
   }
 
-  function clearSession(){gaVisualPreview=false;byId('app').inert=false;if(byId('central-master-dialog').open)byId('central-master-dialog').close();byId('menu-grid').replaceChildren();byId('submenu-grid').replaceChildren();currentUser=null;isAdmin=false;isSuper=false;allMenus=[];allUsers=[];isDataInitialized=false;menuLoadError=false;++dataGeneration;stops.forEach(f=>f());stops=[];byId('empty-state').classList.add('hidden');}
+  function clearSession(){delete byId('app').dataset.gaBootPreview;gaVisualPreview=false;byId('app').inert=false;if(byId('central-master-dialog').open)byId('central-master-dialog').close();byId('menu-grid').replaceChildren();byId('submenu-grid').replaceChildren();currentUser=null;isAdmin=false;isSuper=false;allMenus=[];allUsers=[];isDataInitialized=false;menuLoadError=false;++dataGeneration;stops.forEach(f=>f());stops=[];byId('empty-state').classList.add('hidden');}
   function loginScreen(message=''){
      gaClearPreview();clearSession();if(byId('settings-dialog').open)byId('settings-dialog').close();['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay'].forEach(id=>byId(id).classList.add('hidden'));byId('loading-screen').classList.add('hidden');byId('app').classList.add('hidden');byId('login-screen').classList.remove('hidden');
     byId('view-login').classList.remove('hidden');byId('view-register').classList.add('hidden');byId('view-forgot').classList.add('hidden');
