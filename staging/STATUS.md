@@ -20,3 +20,5 @@ Crew Room production main published register UI (39ed82082e2728d68f1ba7c001ef772
 
 ### Passenger Manifest aircraft picker
 Production main commit 67c3af9c31907b9168d209d8e26ddd2e7ef054a3 adds an active shared-session central aircraft listener, central type priority on new selections, unmatched legacy fallback, independent legacy admin register and no archived record rewrite. Module JavaScript syntax check and six merge/clear checks passed. Verified original live Passenger Manifest archive still loads; public Pages build had not yet served the new code at check time, so end-to-end new picker unverified. Other module crew and signature flows still require individual review and migration. Do not claim full integration.
+
+Passenger Manifest Pages subsequently served the new build. Live archive remains connected and retained its historical type value. New form picker showed PK-GLS AS365, selecting it filled PK-GLS and aircraft type AS365 from central register. No test report was saved. This verifies read-side aircraft integration; no signature, crew or save-flow claims.
