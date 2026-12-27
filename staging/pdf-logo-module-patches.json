@@ -1,0 +1,265 @@
+{
+  "status": "STAGING ONLY — Do not apply until rules are active and authenticated role tests pass. These changes target PDF logo paths only, not crew/aircraft/signature workflows.",
+  "modules": {
+    "Flight-Release": {
+      "repository": "newglobalaviation2026/Flight-Release",
+      "path": "index.html",
+      "baseBlobSha": "74f8625f6b9be4c0a1641b6080372b45e47ccdcf",
+      "changes": [
+        {
+          "find": "import { getFirestore, doc, collection, query, where, onSnapshot, runTransaction, setDoc, writeBatch, serverTimestamp, getDocs, getDoc } from \"https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js\";",
+          "replace": "import { getFirestore, doc, collection, query, where, onSnapshot, runTransaction, setDoc, writeBatch, serverTimestamp, getDocs, getDoc, getDocFromServer, getDocsFromServer } from \"https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js\";\nimport { createCentralMaster } from \"../Crew-Room/central-master-client.js\";"
+        },
+        {
+          "find": "const app=initializeApp(firebaseConfig,\"skyops-crew-sso\"), auth=getAuth(app), firestore=getFirestore(app);",
+          "replace": "const app=initializeApp(firebaseConfig,\"skyops-crew-sso\"), auth=getAuth(app), firestore=getFirestore(app);\nconst gaMaster=createCentralMaster({auth:auth,db:firestore,onAuthStateChanged,doc,collection,query,where,onSnapshot,getDocFromServer,getDocsFromServer});\n"
+        },
+        {
+          "find": "img(r.logo,'Logo')",
+          "replace": "img(gaMaster.logoOr(r.logo),'Logo')"
+        },
+        {
+          "find": "async function archivePdf(r){",
+          "replace": "async function archivePdf(r){\n await gaMaster.freshLogo(r.logo);"
+        },
+        {
+          "find": "function printRelease(){if(!current)return;const r=current;",
+          "replace": "async function printRelease(){if(!current)return;const r=current;await gaMaster.freshLogo(r.logo);if(current!==r)return;"
+        }
+      ],
+      "syntaxChecksPassed": 3
+    },
+    "Passenger-Manifest": {
+      "repository": "newglobalaviation2026/Passenger-Manifest",
+      "path": "index.html",
+      "baseBlobSha": "5f5574c4344429ea6ed971baa36d510442e76233",
+      "changes": [
+        {
+          "find": "import {getFirestore,doc,collection,getDocFromServer,onSnapshot,query,where,runTransaction,serverTimestamp,getDocsFromServer,writeBatch,setDoc,updateDoc,deleteDoc} from \"https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js\";",
+          "replace": "import { getFirestore, doc, collection, getDocFromServer, onSnapshot, query, where, runTransaction, serverTimestamp, getDocsFromServer, writeBatch, setDoc, updateDoc, deleteDoc } from \"https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js\";\nimport { createCentralMaster } from \"../Crew-Room/central-master-client.js\";"
+        },
+        {
+          "find": "const portalDb=db, privilegedDb=getFirestore(privilegedApp);",
+          "replace": "const portalDb=db, privilegedDb=getFirestore(privilegedApp);\nconst gaMaster=createCentralMaster({auth:portalAuth,db:portalDb,onAuthStateChanged,doc,collection,query,where,onSnapshot,getDocFromServer,getDocsFromServer});\n"
+        },
+        {
+          "find": "let logo=/^data:image\\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(brand.logo||'')?brand.logo:'./icon.svg';",
+          "replace": "let logo=gaMaster.logoOr(/^data:image\\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(brand.logo||'')?brand.logo:'./icon.svg');"
+        },
+        {
+          "find": "async function pmArchivePdf(r){",
+          "replace": "async function pmArchivePdf(r){\n await gaMaster.freshLogo(brand.logo);"
+        },
+        {
+          "find": "async function printManifest(r){",
+          "replace": "async function printManifest(r){await gaMaster.freshLogo(brand.logo);"
+        }
+      ],
+      "syntaxChecksPassed": 4
+    },
+    "WEATHER-REPORT": {
+      "repository": "newglobalaviation2026/WEATHER-REPORT",
+      "path": "index.html",
+      "baseBlobSha": "b24828b6f45e244267c5b6c16feadf199e8d4061",
+      "changes": [
+        {
+          "find": "import {getFirestore,doc,collection,query,where,onSnapshot,runTransaction,serverTimestamp,setDoc} from \"https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js\";",
+          "replace": "import { getFirestore, doc, collection, query, where, onSnapshot, runTransaction, serverTimestamp, setDoc, getDocFromServer, getDocsFromServer } from \"https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js\";\nimport { createCentralMaster } from \"../Crew-Room/central-master-client.js\";"
+        },
+        {
+          "find": "const app=initializeApp(cfg,\"skyops-crew-sso\"),auth=getAuth(app),db=getFirestore(app),P=\"gaWeatherReports\",ADMIN=\"admin@globalcrewroom2026.com\",SUPER=\"superadmin@crew-room.\"+cfg.projectId+\".invalid\";",
+          "replace": "const app=initializeApp(cfg,\"skyops-crew-sso\"),auth=getAuth(app),db=getFirestore(app),P=\"gaWeatherReports\",ADMIN=\"admin@globalcrewroom2026.com\",SUPER=\"superadmin@crew-room.\"+cfg.projectId+\".invalid\";\nconst gaMaster=createCentralMaster({auth:auth,db:db,onAuthStateChanged,doc,collection,query,where,onSnapshot,getDocFromServer,getDocsFromServer});\n"
+        },
+        {
+          "find": "img(settings.logo,'Company logo')",
+          "replace": "img(gaMaster.logoOr(settings.logo),'Company logo')"
+        },
+        {
+          "find": "async function makePdf(r){",
+          "replace": "async function makePdf(r){await gaMaster.freshLogo(settings.logo);"
+        },
+        {
+          "find": "};line((settings.company||'Global Aviation').toUpperCase(),12,true);",
+          "replace": "};const logo=gaMaster.logoOr(settings.logo);if(safeImage(logo)){const im=new Image();im.src=logo;try{await im.decode();const cw=Math.min(28/im.width,18/im.height);pdf.addImage(logo,undefined,margin,y,im.width*cw,im.height*cw);y+=im.height*cw+3;}catch{}}line((settings.company||'Global Aviation').toUpperCase(),12,true);"
+        },
+        {
+          "find": "$('print').onclick=()=>{if(!current||!requireReady())return;",
+          "replace": "$('print').onclick=async()=>{if(!current||!requireReady())return;const record=current;await gaMaster.freshLogo(settings.logo);if(current!==record||!requireReady())return;"
+        }
+      ],
+      "syntaxChecksPassed": 4
+    },
+    "CREW-SIGN-ON": {
+      "repository": "newglobalaviation2026/CREW-SIGN-ON",
+      "path": "index.html",
+      "baseBlobSha": "47e70129a7664fce9c69233eefa7aecffcd306bf",
+      "changes": [
+        {
+          "find": "import {getFirestore,doc,collection,query,where,onSnapshot,getDocFromServer,runTransaction,serverTimestamp,setDoc,writeBatch} from \"https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js\";",
+          "replace": "import { getFirestore, doc, collection, query, where, onSnapshot, getDocFromServer, runTransaction, serverTimestamp, setDoc, writeBatch, getDocsFromServer } from \"https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js\";\nimport { createCentralMaster } from \"../Crew-Room/central-master-client.js\";"
+        },
+        {
+          "find": "const app=initializeApp(cfg,\"skyops-crew-sso\"),auth=getAuth(app),db=getFirestore(app);",
+          "replace": "const app=initializeApp(cfg,\"skyops-crew-sso\"),auth=getAuth(app),db=getFirestore(app);\nconst gaMaster=createCentralMaster({auth:auth,db:db,onAuthStateChanged,doc,collection,query,where,onSnapshot,getDocFromServer,getDocsFromServer});\n"
+        },
+        {
+          "find": "function reportHtml(r){let s=state.settings,",
+          "replace": "function reportHtml(r){let s={...state.settings,logo:gaMaster.logoOr(state.settings.logo)},"
+        },
+        {
+          "find": "async function csoArchivePdf(r){",
+          "replace": "async function csoArchivePdf(r){\n await gaMaster.freshLogo(state.settings.logo);"
+        },
+        {
+          "find": "function printReport(){if(!previewReport)return;",
+          "replace": "async function printReport(){if(!previewReport)return;const record=previewReport;await gaMaster.freshLogo(state.settings.logo);if(previewReport!==record)return;"
+        }
+      ],
+      "syntaxChecksPassed": 4
+    },
+    "DAILY-MAINTENANCE-REPORT": {
+      "repository": "newglobalaviation2026/DAILY-MAINTENANCE-REPORT",
+      "path": "index.html",
+      "baseBlobSha": "6f6e2a5115f4e4e42b569fc882acca8e9332f421",
+      "changes": [
+        {
+          "find": "import {getFirestore,doc,collection,onSnapshot,getDocFromServer,runTransaction,serverTimestamp,setDoc} from \"https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js\";",
+          "replace": "import { getFirestore, doc, collection, onSnapshot, getDocFromServer, runTransaction, serverTimestamp, setDoc, query, where, getDocsFromServer } from \"https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js\";\nimport { createCentralMaster } from \"../Crew-Room/central-master-client.js\";"
+        },
+        {
+          "find": "const app=initializeApp(cfg,\"skyops-crew-sso\"),auth=getAuth(app),db=getFirestore(app);",
+          "replace": "const app=initializeApp(cfg,\"skyops-crew-sso\"),auth=getAuth(app),db=getFirestore(app);\nconst gaMaster=createCentralMaster({auth:auth,db:db,onAuthStateChanged,doc,collection,query,where,onSnapshot,getDocFromServer,getDocsFromServer});\n"
+        },
+        {
+          "find": "'<article class=\"paper\"><div class=\"paper-head\"><div class=\"paper-brand\">GLOBAL AVIATION",
+          "replace": "'<article class=\"paper\"><div class=\"paper-head\"><div class=\"paper-brand\">'+(gaMaster.logoOr('')?'<img src=\"'+esc(gaMaster.logoOr(''))+'\" alt=\"Company logo\" style=\"width:52px;height:52px;object-fit:contain;vertical-align:middle;margin-right:10px\">':'')+'GLOBAL AVIATION"
+        },
+        {
+          "find": "$('print').onclick=()=>{if(!previewRecord||!detailLoaded)return;",
+          "replace": "$('print').onclick=async()=>{if(!previewRecord||!detailLoaded)return;const record=previewRecord;await gaMaster.freshLogo('');if(previewRecord!==record||!detailLoaded)return;"
+        }
+      ],
+      "syntaxChecksPassed": 4
+    },
+    "CABIN-SERVICE-REPORT-DUTY": {
+      "repository": "newglobalaviation2026/CABIN-SERVICE-REPORT-DUTY",
+      "path": "index.html",
+      "baseBlobSha": "c07306f367bbef9dc49fe6c8b2fc26932a1000be",
+      "changes": [
+        {
+          "find": "import { getFirestore, doc, collection, query, where, getDocFromServer, getDocsFromServer, onSnapshot, runTransaction, serverTimestamp, setDoc, deleteDoc } from \"https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js\";",
+          "replace": "import { getFirestore, doc, collection, query, where, getDocFromServer, getDocsFromServer, onSnapshot, runTransaction, serverTimestamp, setDoc, deleteDoc } from \"https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js\";\nimport { createCentralMaster } from \"../Crew-Room/central-master-client.js\";"
+        },
+        {
+          "find": "const app=initializeApp(firebaseConfig,\"skyops-crew-sso\"),auth=getAuth(app),db=getFirestore(app);",
+          "replace": "const app=initializeApp(firebaseConfig,\"skyops-crew-sso\"),auth=getAuth(app),db=getFirestore(app);\nconst gaMaster=createCentralMaster({auth:auth,db:db,onAuthStateChanged,doc,collection,query,where,onSnapshot,getDocFromServer,getDocsFromServer});\n"
+        },
+        {
+          "find": "(branding.icon?'<img src=\"'+esc(branding.icon)+'\" style=\"max-height:42px;max-width:72px;object-fit:contain\" alt=\"Application logo\">':'')",
+          "replace": "(gaMaster.logoOr(branding.icon)?'<img src=\"'+esc(gaMaster.logoOr(branding.icon))+'\" style=\"max-height:42px;max-width:72px;object-fit:contain\" alt=\"Application logo\">':'')"
+        },
+        {
+          "find": "async function downloadReportPdf(r){",
+          "replace": "async function downloadReportPdf(r){\n await gaMaster.freshLogo(branding.icon);"
+        },
+        {
+          "find": "await picture(branding.icon,100,'')",
+          "replace": "await picture(gaMaster.logoOr(branding.icon),100,'')"
+        }
+      ],
+      "syntaxChecksPassed": 3
+    },
+    "CONSECUTIVE-PILOT": {
+      "repository": "newglobalaviation2026/CONSECUTIVE-PILOT",
+      "path": "index.html",
+      "baseBlobSha": "ea05f66bf0829495c16c06b727ea4f731936d2ac",
+      "changes": [
+        {
+          "find": "import {getFirestore,doc,collection,query,where,onSnapshot,getDocFromServer,runTransaction,serverTimestamp,Timestamp} from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';",
+          "replace": "import { getFirestore, doc, collection, query, where, onSnapshot, getDocFromServer, runTransaction, serverTimestamp, Timestamp, getDocsFromServer } from \"https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js\";\nimport { createCentralMaster } from \"../Crew-Room/central-master-client.js\";"
+        },
+        {
+          "find": "const app=initializeApp(firebaseConfig,'skyops-crew-sso'),auth=getAuth(app),db=getFirestore(app);",
+          "replace": "const app=initializeApp(firebaseConfig,'skyops-crew-sso'),auth=getAuth(app),db=getFirestore(app);\nconst gaMaster=createCentralMaster({auth:auth,db:db,onAuthStateChanged,doc,collection,query,where,onSnapshot,getDocFromServer,getDocsFromServer});\n"
+        },
+        {
+          "find": "(brand.logo?'<img class=\"fleet-logo\" src=\"'+esc(brand.logo)+'\" alt=\"Application logo\">'",
+          "replace": "(gaMaster.logoOr(brand.logo)?'<img class=\"fleet-logo\" src=\"'+esc(gaMaster.logoOr(brand.logo))+'\" alt=\"Application logo\">'"
+        }
+      ],
+      "syntaxChecksPassed": 3
+    },
+    "CREW-MANDATORY": {
+      "repository": "newglobalaviation2026/CREW-MANDATORY",
+      "path": "index.html",
+      "baseBlobSha": "35b70a72e1f5e0b89bdae9a958ebd4ebc5183a0e",
+      "changes": [
+        {
+          "find": "import {getFirestore,collection,doc,query,where,onSnapshot,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';",
+          "replace": "import { getFirestore, collection, doc, query, where, onSnapshot, runTransaction, serverTimestamp, getDocFromServer, getDocsFromServer } from \"https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js\";\nimport { createCentralMaster } from \"../Crew-Room/central-master-client.js\";"
+        },
+        {
+          "find": "const app=initializeApp(firebaseConfig,'skyops-crew-sso'), auth=getAuth(app),db=getFirestore(app);",
+          "replace": "const app=initializeApp(firebaseConfig,'skyops-crew-sso'), auth=getAuth(app),db=getFirestore(app);\nconst gaMaster=createCentralMaster({auth:auth,db:db,onAuthStateChanged,doc,collection,query,where,onSnapshot,getDocFromServer,getDocsFromServer});\n"
+        },
+        {
+          "find": "(branding.logo?'<img class=\"report-logo\" src=\"'+esc(branding.logo)+'\" alt=\"Application logo\">':'')",
+          "replace": "(gaMaster.logoOr(branding.logo)?'<img class=\"report-logo\" src=\"'+esc(gaMaster.logoOr(branding.logo))+'\" alt=\"Application logo\">':'')"
+        }
+      ],
+      "syntaxChecksPassed": 3
+    },
+    "FLIGHT-FOLLOWING": {
+      "repository": "newglobalaviation2026/FLIGHT-FOLLOWING",
+      "path": "index.html",
+      "baseBlobSha": "205338aa2d74cfeffca300dbe07ac66545ee925e",
+      "changes": [
+        {
+          "find": "import {getFirestore, doc, collection, onSnapshot, runTransaction, serverTimestamp, Timestamp, getDocFromServer, getDocsFromServer, setDoc} from \"https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js\";",
+          "replace": "import { getFirestore, doc, collection, onSnapshot, runTransaction, serverTimestamp, Timestamp, getDocFromServer, getDocsFromServer, setDoc, query, where } from \"https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js\";\nimport { createCentralMaster } from \"../Crew-Room/central-master-client.js\";"
+        },
+        {
+          "find": "const app=initializeApp(config,\"skyops-crew-sso\"), auth=getAuth(app), db=getFirestore(app);",
+          "replace": "const app=initializeApp(config,\"skyops-crew-sso\"), auth=getAuth(app), db=getFirestore(app);\nconst gaMaster=createCentralMaster({auth:auth,db:db,onAuthStateChanged,doc,collection,query,where,onSnapshot,getDocFromServer,getDocsFromServer});\n"
+        },
+        {
+          "find": "function reportDocument(f,sg=store.signoffs.find(x=>x.id===f.id),brand=store.company||defaultCompany()){",
+          "replace": "function reportDocument(f,sg=store.signoffs.find(x=>x.id===f.id),brand=store.company||defaultCompany()){brand={...brand,logo:gaMaster.logoOr(brand.logo)};"
+        },
+        {
+          "find": "async function occArchivePdf(r){",
+          "replace": "async function occArchivePdf(r){\n await gaMaster.freshLogo(store.company?.logo||'');"
+        },
+        {
+          "find": "function printReport(f){if(!f)return;",
+          "replace": "async function printReport(f){if(!f)return;await gaMaster.freshLogo(store.company?.logo||'');"
+        }
+      ],
+      "syntaxChecksPassed": 3
+    },
+    "CABIN-INVENTORY": {
+      "repository": "newglobalaviation2026/CABIN-INVENTORY",
+      "path": "index.html",
+      "baseBlobSha": "7a954c061ce0e48aa383313d35534f94f606665d",
+      "changes": [
+        {
+          "find": "auth=a.getAuth(app);storeDb=f.getFirestore(app);",
+          "replace": "auth=a.getAuth(app);storeDb=f.getFirestore(app);const {createCentralMaster}=await import(\"../Crew-Room/central-master-client.js\");gaMaster=createCentralMaster({auth,db:storeDb,onAuthStateChanged:a.onAuthStateChanged,doc:f.doc,collection:f.collection,query:f.query,where:f.where,onSnapshot:f.onSnapshot,getDocFromServer:f.getDocFromServer,getDocsFromServer:f.getDocsFromServer});"
+        },
+        {
+          "find": "async function start(){",
+          "replace": "let gaMaster=null;\nasync function start(){"
+        },
+        {
+          "find": "function printReport(id){let r=db.reports.find(r=>r.id===id);if(!r)return;",
+          "replace": "async function printReport(id){let r=db.reports.find(r=>r.id===id);if(!r)return;await gaMaster?.freshLogo(r.settings?.logo||db.brand.logo);"
+        },
+        {
+          "find": "let settings=r.settings||{...db.settings,company:db.brand.company};",
+          "replace": "let settings={...(r.settings||{...db.settings,company:db.brand.company})};settings.logo=gaMaster?.logoOr(settings.logo)||settings.logo;"
+        }
+      ],
+      "syntaxChecksPassed": 3
+    }
+  }
+}
