@@ -3,7 +3,7 @@
   "short_name": "GA E-Crew",
   "id": "./",
   "start_url": "./",
-  "scope": "./",
+  "scope": "/",
   "description": "Excellence Beyond Horizons",
   "display": "standalone",
   "background_color": "#141210",
