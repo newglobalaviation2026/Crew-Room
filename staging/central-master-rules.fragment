@@ -1,34 +1,20 @@
-// GA CENTRAL MASTER V1 — MERGE inside existing /databases/{database}/documents.
-// NOT a standalone rules file. Existing helpers crewActive(), crewAdmin(), crewSuper() required.
-// Staging only: do not deploy until the full merged rules pass emulator tests and console validation.
-function gaCentralText(v,min,max) { return v is string && v.size() >= min && v.size() <= max; }
-function gaCentralPNG(v,lim) { return v is string && v.size() <= lim && (v == '' || v.matches('^data:image/png;base64,[A-Za-z0-9+/=]+$')); }
-function gaCentralAudit(d) { return d.updatedBy == request.auth.uid && d.updatedAt == request.time; }
-function gaCentralBrandValid(d) { return d.keys().hasAll(['logo','updatedAt','updatedBy']) && d.keys().hasOnly(['logo','updatedAt','updatedBy']) && gaCentralPNG(d.logo,280000) && gaCentralAudit(d); }
-match /skyopsCrewCentralSettings/moduleBranding {
-  allow get: if crewActive();
-  allow create, update: if crewSuper() && gaCentralBrandValid(request.resource.data);
-  allow list, delete: if false;
-}
-function gaCentralCrewValid(uid,d) {
-  let p = getAfter(/databases/$(database)/documents/skyopsCrewProfiles/$(uid)).data;
-  return d.keys().hasAll(['name','rank','position','active','licenseNo','updatedAt','updatedBy']) && d.keys().hasOnly(['name','rank','position','active','licenseNo','updatedAt','updatedBy']) && gaCentralText(d.name,1,120) && gaCentralText(d.rank,1,100) && gaCentralText(d.position,1,100) && d.active is bool && gaCentralText(d.licenseNo,0,80) && d.name == p.name && d.rank == p.rank && d.position == p.position && d.active == p.active && gaCentralAudit(d);
-}
+// GA register-only Firestore additions — INSERT inside existing /databases/{database}/documents.
+// Do not replace existing rules. Existing crewActive, crewAdmin, crewSuper helpers required.
+// Central register: isolated, existing branding unchanged.
 match /skyopsCrewOperational/{uid} {
+  function valid(d) {
+    let p = getAfter(/databases/$(database)/documents/skyopsCrewProfiles/$(uid)).data;
+    return d.keys().hasOnly(['name','rank','position','active','licenseNo','updatedAt','updatedBy']) && d.name == p.name && d.rank == p.rank && d.position == p.position && d.active == p.active && d.name is string && d.name.size() <= 120 && d.rank is string && d.rank.size() <= 100 && d.position is string && d.position.size() <= 100 && d.active is bool && d.licenseNo is string && d.licenseNo.size() <= 80 && d.updatedBy == request.auth.uid && d.updatedAt == request.time;
+  }
   allow get, list: if crewActive() && (crewAdmin() || resource.data.active == true);
-  allow create: if crewAdmin() && gaCentralCrewValid(uid,request.resource.data) && (crewSuper() || request.resource.data.licenseNo == '');
-  allow update: if crewAdmin() && gaCentralCrewValid(uid,request.resource.data) && (crewSuper() || request.resource.data.licenseNo == resource.data.licenseNo);
-  allow delete: if false;
+  allow create: if crewAdmin() && valid(request.resource.data) && (crewSuper() || request.resource.data.licenseNo == '');
+  allow update: if crewAdmin() && valid(request.resource.data) && (crewSuper() || request.resource.data.licenseNo == resource.data.licenseNo);
 }
-function gaCentralSignatureValid(uid,d) { return exists(/databases/$(database)/documents/skyopsCrewProfiles/$(uid)) && d.keys().hasAll(['signature','updatedAt','updatedBy']) && d.keys().hasOnly(['signature','updatedAt','updatedBy']) && gaCentralPNG(d.signature,280000) && gaCentralAudit(d); }
 match /skyopsCrewSignatures/{uid} {
   allow get: if crewActive() && (request.auth.uid == uid || crewSuper());
-  allow list, delete: if false;
-  allow create, update: if crewSuper() && gaCentralSignatureValid(uid,request.resource.data);
+  allow create, update: if crewSuper() && exists(/databases/$(database)/documents/skyopsCrewProfiles/$(uid)) && request.resource.data.keys().hasOnly(['signature','updatedAt','updatedBy']) && request.resource.data.signature is string && request.resource.data.signature.size() <= 280000 && (request.resource.data.signature == '' || request.resource.data.signature.matches('^data:image/png;base64,[A-Za-z0-9+/=]+$')) && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
 }
-function gaCentralAircraftValid(reg,d) { return d.keys().hasAll(['registration','type','active','updatedAt','updatedBy']) && d.keys().hasOnly(['registration','type','active','updatedAt','updatedBy']) && d.registration == reg && gaCentralText(reg,2,20) && reg.matches('^[A-Z0-9-]+$') && gaCentralText(d.type,1,100) && d.active is bool && gaCentralAudit(d); }
 match /skyopsCrewAircraft/{reg} {
   allow get, list: if crewActive() && (crewAdmin() || resource.data.active == true);
-  allow create, update: if crewSuper() && gaCentralAircraftValid(reg,request.resource.data);
-  allow delete: if false;
+  allow create, update: if crewSuper() && request.resource.data.keys().hasOnly(['registration','type','active','updatedAt','updatedBy']) && request.resource.data.registration == reg && reg.matches('^[A-Z0-9-]{2,20}$') && request.resource.data.type is string && request.resource.data.type.size() > 0 && request.resource.data.type.size() <= 100 && request.resource.data.active is bool && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
 }
