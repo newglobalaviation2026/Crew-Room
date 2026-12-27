@@ -471,6 +471,14 @@
     <label class="master-label">PWA icon (PNG/JPG/WebP)<input id="s-icon" type="file" accept="image/png,image/jpeg,image/webp" class="master-input"><span id="icon-status" class="block mt-1 text-xs" role="status">Choose an image to replace the current one.</span></label>
     </div>
     <div class="flex items-center gap-4"><img id="logo-preview" class="w-20 h-20 object-contain rounded-xl" alt="Logo"><img id="icon-preview" class="w-16 h-16 object-contain rounded-xl" alt="PWA icon"><button type="button" id="reset-logos" class="text-xs underline">Reset images</button></div>
+    <section class="border border-amber-500/40 rounded-xl p-4 space-y-3">
+      <h3 class="text-sm font-bold text-amber-200">Another Application Logo</h3>
+      <p class="text-xs text-slate-400">Shared operational logo for new PDFs across integrated Global Aviation applications. Crew Room logo and home screen icon remain separate.</p>
+      <img id="ops-logo-preview" class="w-24 h-24 object-contain rounded-lg bg-white/10" alt="Shared operational logo" hidden>
+      <label class="master-label">Upload application logo (PNG/JPG/WebP)<input id="ops-logo-file" class="master-input" type="file" accept="image/png,image/jpeg,image/webp" disabled></label>
+      <button id="ops-logo-save" type="button" class="w-full border border-amber-500/50 rounded-lg p-2 text-sm font-semibold text-amber-200" disabled>Save Another Application Logo</button>
+      <p id="ops-logo-status" class="text-xs text-slate-400" role="status">Load shared branding to edit.</p>
+    </section>
     <label class="master-label">Rank choices (one per line)<textarea id="s-ranks" class="master-input" rows="5"></textarea></label>
     <p class="text-xs text-slate-400">Database project: <span id="project-label"></span>. For another company, deploy a separate copy with its own project configuration. No credentials are stored here.</p>
     <label class="master-label">Import branding template (JSON)<input id="import-brand" type="file" accept=".json,application/json" class="master-input"></label><button type="button" id="export-brand" class="w-full border border-slate-600 p-2 rounded-lg text-sm">Export branding template</button>
@@ -480,7 +488,7 @@
 <script type="module">
   import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
   import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail, deleteUser } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-  import { getFirestore, doc, collection, onSnapshot, addDoc, setDoc, getDoc, getDocFromServer, query, where, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+  import { getFirestore, doc, collection, onSnapshot, addDoc, setDoc, getDoc, getDocFromServer, runTransaction, serverTimestamp, query, where, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
   import { firebaseConfig, defaultBrand } from "./config.js";
   // Shared portal session. Integrated apps use this exact name and the same Firebase API key.
   const app = initializeApp(firebaseConfig,"skyops-crew-sso");
@@ -1165,8 +1173,31 @@
     byId('s-ranks').value=brand.ranks.join('\n');stagedLogo=brand.logo||'';stagedIcon=brand.icon||'';
     byId('logo-preview').src=stagedLogo||'./icon-192.png?v=ga-20261223';byId('icon-preview').src=stagedIcon||'./icon-192.png?v=ga-20261223';
     byId('project-label').textContent=firebaseConfig.projectId;byId('settings-msg').textContent='';for(const type of ['logo','icon'])clearImageState(type,'Choose an image to replace the current one.');refreshSaveState();
-    byId('settings-dialog').showModal();
+    byId('settings-dialog').showModal();void loadOpsLogo();
   };
+
+  // Central operational logo uses the pre-existing, Super-admin-only branding
+  // document; no new Firestore permission or Crew Room logo change is needed.
+  const opsLogoRef=doc(db,'gaConsecutiveSettings','branding');
+  let opsLogoEpoch=0,opsLogoUid='',opsLogoRev=null,opsLogoDraft='',opsLogoBusy=false,opsLogoDirty=false;
+  const validOpsLogo=v=>typeof v==='string'&&v.length<=200000&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(v);
+  const opsAuthorized=(epoch=opsLogoEpoch)=>epoch===opsLogoEpoch&&isSuper&&byId('settings-dialog').open&&!!opsLogoUid&&auth.currentUser?.uid===opsLogoUid;
+  function opsStatus(text){byId('ops-logo-status').textContent=text;}
+  function opsControls(){const active=opsAuthorized()&&opsLogoRev!==null&&!opsLogoBusy;byId('ops-logo-file').disabled=!active;byId('ops-logo-save').disabled=!active||!opsLogoDirty;}
+  function opsPreview(v){const img=byId('ops-logo-preview');img.hidden=!validOpsLogo(v);if(!img.hidden)img.src=v;else img.removeAttribute('src');}
+  function clearOpsLogo(){++opsLogoEpoch;opsLogoUid='';opsLogoRev=null;opsLogoDraft='';opsLogoBusy=false;opsLogoDirty=false;byId('ops-logo-file').value='';opsPreview('');opsControls();}
+  async function loadOpsLogo(){clearOpsLogo();if(!isSuper||!auth.currentUser)return;opsLogoUid=auth.currentUser.uid;const epoch=opsLogoEpoch;opsStatus('Loading shared application logo…');try{
+    const s=await getDocFromServer(opsLogoRef);if(!opsAuthorized(epoch))return;const d=s.exists()?s.data():null;if(d&&(!Number.isInteger(d.rev)||d.rev<1||typeof d.name!=='string'||typeof d.favicon!=='string'))throw Error('Invalid existing branding record');opsLogoRev=d?.rev||0;opsLogoDraft=validOpsLogo(d?.logo)?d.logo:'';opsPreview(opsLogoDraft);opsStatus('Upload an image and save to update the shared document logo.');
+  }catch(e){if(opsAuthorized(epoch))opsStatus('Unable to load shared branding: '+(e.code||e.message));}finally{if(opsAuthorized(epoch))opsControls();}}
+  byId('settings-dialog').addEventListener('close',clearOpsLogo);
+  byId('ops-logo-file').onchange=async e=>{const f=e.target.files?.[0];if(!opsAuthorized()||opsLogoBusy||opsLogoRev===null||!f)return;const epoch=opsLogoEpoch;opsLogoBusy=true;opsControls();opsStatus('Processing logo…');try{
+    const image=await fileData(f,[512,448,384,320,256,192],145000);if(!opsAuthorized(epoch))return;if(!validOpsLogo(image))throw Error('Invalid or oversized logo');opsLogoDraft=image;opsLogoDirty=true;opsPreview(image);opsStatus('Ready. Save Another Application Logo to apply.');
+  }catch(err){if(opsAuthorized(epoch))opsStatus('Image not saved: '+(err.message||'Choose another PNG/JPG/WebP.'));}finally{if(opsAuthorized(epoch)){opsLogoBusy=false;opsControls();}}};
+  byId('ops-logo-save').onclick=async()=>{if(!opsAuthorized()||opsLogoBusy||!opsLogoDirty||!validOpsLogo(opsLogoDraft))return;const epoch=opsLogoEpoch,uid=opsLogoUid,rev=opsLogoRev,image=opsLogoDraft;opsLogoBusy=true;opsControls();opsStatus('Saving shared operational logo…');try{
+    await runTransaction(db,async tx=>{const s=await tx.get(opsLogoRef),d=s.exists()?s.data():null;if(!opsAuthorized(epoch))throw Error('Session changed');if((d?.rev||0)!==rev)throw Error('Branding changed elsewhere. Close settings and reopen.');tx.set(opsLogoRef,{name:d?.name||'Pilot Consecutive Days',logo:image,favicon:d?.favicon||'',rev:rev+1,createdAt:d?.createdAt||serverTimestamp(),createdBy:d?.createdBy||uid,updatedAt:serverTimestamp(),updatedBy:uid});});
+    if(opsAuthorized(epoch)){opsLogoRev=rev+1;opsLogoDirty=false;byId('ops-logo-file').value='';opsStatus('Shared application logo saved. Newly generated PDFs use the latest logo.');}
+  }catch(e){if(opsAuthorized(epoch))opsStatus('Save failed: '+(e.code||e.message));}finally{if(opsAuthorized(epoch)){opsLogoBusy=false;opsControls();}}};
+
   byId('close-settings').onclick=()=>byId('settings-dialog').close();
   ['logo','icon'].forEach(type=>byId('s-'+type).onchange=async e=>{
     const file=e.target.files[0];if(!file)return;const state=imageState[type],token=++state.token;state.busy=true;state.error=false;
