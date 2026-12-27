@@ -89,6 +89,14 @@
     #admin-controls { flex-wrap:wrap;justify-content:flex-end; }
     @media(max-width:640px){ header > div {flex-wrap:wrap;gap:12px;} #admin-controls {flex-wrap:nowrap;} }
   </style>
+<style id="ga-native-fade-v2">
+@view-transition { navigation:auto; }
+::view-transition-old(root),::view-transition-new(root){animation-duration:140ms;animation-timing-function:ease-out;}
+@media(prefers-reduced-motion:reduce){::view-transition-old(root),::view-transition-new(root){animation-duration:0ms!important;}}
+#app.ga-restored-dashboard{animation:gaReturnFade 140ms ease-out both;}
+@keyframes gaReturnFade{from{opacity:.93}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){#app.ga-restored-dashboard{animation:none}}
+</style>
 </head>
 <body class="h-full">
 
@@ -542,11 +550,53 @@
   function gaIsInternalApp(value){
     try{const u=new URL(value,location.href);return u.origin===location.origin&&u.origin==='https://newglobalaviation2026.github.io'&&gaModulePaths.has(u.pathname.split('/')[1].toLowerCase());}catch{return false;}
   }
+  // GA_CREW_RETURN_V2: preserve the actual portal history entry, not a copied login session.
+  let gaReturnExpected=false,gaReturning=false;
   function gaOpenApp(value){
     const url=gaFreshAppUrl(value);if(!url)return;
-    if(gaIsInternalApp(url))location.assign(url);
-    else window.open(url,'_blank','noopener,noreferrer');
+    if(gaIsInternalApp(url)){
+      const target=new URL(url);
+      if(target.pathname.split('/')[1].toLowerCase()==='crew-room'){location.assign(url);return;}
+      try{
+        const ticket=crypto.randomUUID(), key=window.navigation?.currentEntry?.key||'';
+        sessionStorage.setItem('gaCrewReturn:'+ticket,JSON.stringify({key,path:target.pathname.split('/')[1].toLowerCase(),created:Date.now()}));
+        target.searchParams.set('ga_crew_return',ticket);
+        gaReturnExpected=true;
+      }catch(_){}
+      location.assign(target.href);
+    }else window.open(url,'_blank','noopener,noreferrer');
   }
+  window.addEventListener('pagehide',()=>{
+    if(!gaReturnExpected||!currentUser)return;
+    // Retain the dashboard visually, but freeze its controls until the server rechecks access.
+    gaReturning=true;
+    showDashboard(true);
+    byId('app').inert=true;
+    try{history.replaceState({...history.state,view:'dashboard'},'');}catch(_){}
+  });
+  window.addEventListener('pageshow',async event=>{
+    if(!event.persisted||!gaReturning)return;
+    gaReturnExpected=false;
+    const shell=byId('app'),generation=authGeneration,user=auth.currentUser,previous=currentUser;
+    showDashboard(true);shell.classList.add('ga-restored-dashboard');
+    const finish=()=>{gaReturning=false;shell.inert=false;shell.classList.remove('ga-restored-dashboard');};
+    const current=()=>generation===authGeneration&&user&&auth.currentUser?.uid===user.uid&&currentUser?.id===user.uid;
+    try{
+      if(!user||!previous||previous.id!==user.uid)throw Error('Session changed');
+      const profile=await getDocFromServer(doc(usersRef,user.uid)),p=profile.data();
+      if(!current())throw Error('Session changed');
+      if(!p||p.active!==true||p.role!==previous.role||p.position!==previous.position)throw Error('Profile changed');
+      const refs=isAdmin?[menusRef]:[query(menusRef,where('allowed','array-contains','*')),query(menusRef,where('allowed','array-contains',p.position||'__none__'))];
+      const parts=await Promise.all(refs.map(ref=>getDocsFromServer(ref)));
+      if(!current()||currentUser.role!==p.role||currentUser.position!==p.position)throw Error('Profile changed');
+      if(parts.some(s=>s.metadata.fromCache||s.metadata.hasPendingWrites))throw Error('Unconfirmed menu data');
+      allMenus=[...new Map(parts.flatMap(s=>s.docs.map(d=>({...d.data(),__backendId:d.id}))).map(m=>[m.__backendId,m])).values()];
+      isDataInitialized=true;menuLoadError=false;renderData();finish();
+    }catch(_){
+      // If access changed or the connection failed, do not unlock the retained menu.
+      finish();void validateSession(auth.currentUser);
+    }
+  });
 
   let brand={...defaultBrand}, stagedLogo='', stagedIcon='', isSuper=false, stops=[], profileStop=null, registering=false, authGeneration=0, observedUid=null, explicitLogout=false, sessionChecking=false;
   // Only a server-confirmed branding document may update installed-app assets.
@@ -1653,7 +1703,7 @@
   lucide.createIcons();
   
 // GA_LIVE_RELEASE_V1: reload only from this application's verified safe state.
-window.gaReleaseSafeToReload=(visible)=>{try{return !!(!!currentUser&&currentView==='dashboard'&&isDataInitialized&&!sessionChecking&&!registering&&!menuSaving&&!menuImageBusy&&!savingSettings&&!Object.values(imageState).some(x=>x.busy)&&visible('app')&&['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay','settings-dialog','central-master-dialog'].every(x=>!visible(x)))}catch(_){return false}};
+window.gaReleaseSafeToReload=(visible)=>{try{return !!(!!currentUser&&currentView==='dashboard'&&isDataInitialized&&!gaReturning&&!sessionChecking&&!registering&&!menuSaving&&!menuImageBusy&&!savingSettings&&!Object.values(imageState).some(x=>x.busy)&&visible('app')&&['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay','settings-dialog','central-master-dialog'].every(x=>!visible(x)))}catch(_){return false}};
 </script>
 <script id="ga-live-release-v1">
 /* GA_LIVE_RELEASE_V1: public release check, no user data access. */
