@@ -551,7 +551,11 @@
     try{const u=new URL(value,location.href);return u.origin===location.origin&&u.origin==='https://newglobalaviation2026.github.io'&&gaModulePaths.has(u.pathname.split('/')[1].toLowerCase());}catch{return false;}
   }
   // GA_CREW_RETURN_V2: preserve the actual portal history entry, not a copied login session.
-  let gaReturnExpected=false,gaReturning=false;
+  let gaReturnExpected=false,gaReturning=false,gaVisualPreview=false;
+  const gaPreviewKey='gaCrewReturnVisualV2';
+  function gaClearPreview(){gaVisualPreview=false;byId('app').inert=false;try{sessionStorage.removeItem(gaPreviewKey)}catch(_){}}
+  function gaStorePreview(){try{const cards=allMenus.filter(m=>!m.parent_id&&checkAccess(m,true)).sort((a,b)=>(a.order||0)-(b.order||0)).slice(0,24).map(m=>{const publiclyListed=!m.is_hidden&&(!m.access_positions||m.access_positions==='All')&&Array.isArray(m.allowed)&&m.allowed.includes('*');return publiclyListed?{name:String(m.name||'').slice(0,100),image:menuImageSrc(m.image_url).slice(0,340000)}:{name:'',image:''};});if(cards.length)sessionStorage.setItem(gaPreviewKey,JSON.stringify({uid:currentUser.id,at:Date.now(),cards}));}catch(_){}}
+  function gaShowPreview(user){try{const s=JSON.parse(sessionStorage.getItem(gaPreviewKey)||'null');if(!s||s.uid!==user.uid||Date.now()-s.at>1800000||Date.now()<s.at||!Array.isArray(s.cards)||!s.cards.length)return false;const grid=byId('menu-grid');grid.replaceChildren();for(const item of s.cards.slice(0,24)){const card=document.createElement('div');card.className='menu-card bg-slate-800 rounded-2xl overflow-hidden border border-slate-700 aspect-square flex flex-col';const image=document.createElement('div');image.className='flex-1 bg-slate-700/50 flex items-center justify-center overflow-hidden';const src=menuImageSrc(item.image);if(src){const img=document.createElement('img');img.src=src;img.alt='';img.className='w-full h-full object-cover';image.append(img);}const label=document.createElement('div');label.className='p-1.5 h-10 text-center flex items-center justify-center text-slate-200 text-xs';label.textContent=String(item.name||'').slice(0,100);card.append(image,label);grid.append(card);}gaVisualPreview=true;byId('app').dataset.returnMode='preview';byId('app').inert=true;byId('empty-state').classList.add('hidden');byId('admin-controls').classList.add('hidden');byId('dash-welcome').textContent='Crew Room';byId('loading-screen').classList.add('hidden');byId('login-screen').classList.add('hidden');byId('app').classList.remove('hidden');return true;}catch(_){return false}}
   function gaOpenApp(value){
     const url=gaFreshAppUrl(value);if(!url)return;
     if(gaIsInternalApp(url)){
@@ -561,13 +565,13 @@
         const ticket=crypto.randomUUID(), key=window.navigation?.currentEntry?.key||'';
         sessionStorage.setItem('gaCrewReturn:'+ticket,JSON.stringify({key,path:target.pathname.split('/')[1].toLowerCase(),created:Date.now()}));
         target.searchParams.set('ga_crew_return',ticket);
-        gaReturnExpected=true;
+        gaReturnExpected=true;gaStorePreview();
       }catch(_){}
       location.assign(target.href);
     }else window.open(url,'_blank','noopener,noreferrer');
   }
   window.addEventListener('pagehide',()=>{
-    if(!gaReturnExpected||!currentUser)return;
+    if(!currentUser||(!gaReturnExpected&&currentView!=='dashboard'))return;
     // Retain the dashboard visually, but freeze its controls until the server rechecks access.
     gaReturning=true;
     showDashboard(true);
@@ -578,7 +582,7 @@
     if(!event.persisted||!gaReturning)return;
     gaReturnExpected=false;
     const shell=byId('app'),generation=authGeneration,user=auth.currentUser,previous=currentUser;
-    showDashboard(true);shell.classList.add('ga-restored-dashboard');
+    showDashboard(true);shell.dataset.returnMode='restored';shell.classList.add('ga-restored-dashboard');
     const finish=()=>{gaReturning=false;shell.inert=false;shell.classList.remove('ga-restored-dashboard');};
     const current=()=>generation===authGeneration&&user&&auth.currentUser?.uid===user.uid&&currentUser?.id===user.uid;
     try{
@@ -591,7 +595,7 @@
       if(!current()||currentUser.role!==p.role||currentUser.position!==p.position)throw Error('Profile changed');
       if(parts.some(s=>s.metadata.fromCache||s.metadata.hasPendingWrites))throw Error('Unconfirmed menu data');
       allMenus=[...new Map(parts.flatMap(s=>s.docs.map(d=>({...d.data(),__backendId:d.id}))).map(m=>[m.__backendId,m])).values()];
-      isDataInitialized=true;menuLoadError=false;renderData();finish();
+      isDataInitialized=true;menuLoadError=false;renderData();finish();gaClearPreview();
     }catch(_){
       // If access changed or the connection failed, do not unlock the retained menu.
       finish();void validateSession(auth.currentUser);
@@ -735,9 +739,9 @@
       history.pushState({ view: 'init' }, '');
   }
 
-  function clearSession(){if(byId('central-master-dialog').open)byId('central-master-dialog').close();byId('menu-grid').replaceChildren();byId('submenu-grid').replaceChildren();currentUser=null;isAdmin=false;isSuper=false;allMenus=[];allUsers=[];isDataInitialized=false;menuLoadError=false;++dataGeneration;stops.forEach(f=>f());stops=[];byId('empty-state').classList.add('hidden');}
+  function clearSession(){gaVisualPreview=false;byId('app').inert=false;if(byId('central-master-dialog').open)byId('central-master-dialog').close();byId('menu-grid').replaceChildren();byId('submenu-grid').replaceChildren();currentUser=null;isAdmin=false;isSuper=false;allMenus=[];allUsers=[];isDataInitialized=false;menuLoadError=false;++dataGeneration;stops.forEach(f=>f());stops=[];byId('empty-state').classList.add('hidden');}
   function loginScreen(message=''){
-    clearSession();if(byId('settings-dialog').open)byId('settings-dialog').close();['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay'].forEach(id=>byId(id).classList.add('hidden'));byId('loading-screen').classList.add('hidden');byId('app').classList.add('hidden');byId('login-screen').classList.remove('hidden');
+     gaClearPreview();clearSession();if(byId('settings-dialog').open)byId('settings-dialog').close();['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay'].forEach(id=>byId(id).classList.add('hidden'));byId('loading-screen').classList.add('hidden');byId('app').classList.add('hidden');byId('login-screen').classList.remove('hidden');
     byId('view-login').classList.remove('hidden');byId('view-register').classList.add('hidden');byId('view-forgot').classList.add('hidden');
     byId('login-error').textContent=message;byId('login-error').classList.toggle('hidden',!message);
     history.replaceState({view:'login'},'');currentView='login';
@@ -962,7 +966,8 @@
     if(!user.email){await signOut(auth);return;}
     sessionChecking=true;
     byId('loading-text').textContent='Verifying account access…';byId('loading-screen').classList.remove('hidden');byId('login-screen').classList.add('hidden');byId('app').classList.add('hidden');
-    const stillCurrent=()=>generation===authGeneration&&auth.currentUser?.uid===user.uid;
+     gaShowPreview(user);
+     const stillCurrent=()=>generation===authGeneration&&auth.currentUser?.uid===user.uid;
     const ref=doc(usersRef,user.uid);
     try{
       // Do not admit users using an unverified cached profile.
@@ -1389,7 +1394,8 @@
     
     if (!isDataInitialized) {
         empty.classList.add('hidden');
-        if(menuLoadError){grid.replaceChildren();return;}
+        if(menuLoadError){gaClearPreview();grid.replaceChildren();return;}
+        if(gaVisualPreview)return;
         if(grid.dataset.loading==='1'&&grid.children.length&&!grid.querySelector('[data-id]'))return;
         grid.dataset.loading='1';
         grid.innerHTML = Array(12).fill().map((_, i) => `
@@ -1402,6 +1408,7 @@
         return;
     }
 
+    if(gaVisualPreview){gaClearPreview();grid.replaceChildren();}
     delete grid.dataset.loading;
     const mainMenus = allMenus
         .filter(m => !m.parent_id)
@@ -1703,7 +1710,7 @@
   lucide.createIcons();
   
 // GA_LIVE_RELEASE_V1: reload only from this application's verified safe state.
-window.gaReleaseSafeToReload=(visible)=>{try{return !!(!!currentUser&&currentView==='dashboard'&&isDataInitialized&&!gaReturning&&!sessionChecking&&!registering&&!menuSaving&&!menuImageBusy&&!savingSettings&&!Object.values(imageState).some(x=>x.busy)&&visible('app')&&['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay','settings-dialog','central-master-dialog'].every(x=>!visible(x)))}catch(_){return false}};
+window.gaReleaseSafeToReload=(visible)=>{try{return !!(!!currentUser&&currentView==='dashboard'&&isDataInitialized&&!gaVisualPreview&&!gaReturning&&!sessionChecking&&!registering&&!menuSaving&&!menuImageBusy&&!savingSettings&&!Object.values(imageState).some(x=>x.busy)&&visible('app')&&['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay','settings-dialog','central-master-dialog'].every(x=>!visible(x)))}catch(_){return false}};
 </script>
 <script id="ga-live-release-v1">
 /* GA_LIVE_RELEASE_V1: public release check, no user data access. */
