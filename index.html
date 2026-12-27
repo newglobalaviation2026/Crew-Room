@@ -357,7 +357,8 @@
       <div class="w-full min-w-0 md:w-[55%] border-t md:border-t-0 md:border-l border-slate-700/50 pt-6 md:pt-0 md:pl-8 flex flex-col">
        <h3 class="text-white font-semibold mb-4 text-lg flex items-center gap-2"><i data-lucide="book-open" class="w-5 h-5 text-cyan-400"></i> User Directory</h3>
        <div class="flex flex-wrap gap-2 mb-3" role="group" aria-label="User directory filter">
-        <button id="directory-current" type="button" class="px-3 py-2 rounded-lg border border-cyan-500/40 text-cyan-300 text-xs font-semibold" aria-pressed="true">Active &amp; Pending <span id="directory-current-count"></span></button>
+        <button id="directory-active" type="button" class="px-3 py-2 rounded-lg border border-cyan-500/40 text-cyan-300 text-xs font-semibold" aria-pressed="true">Active <span id="directory-active-count"></span></button>
+        <button id="directory-pending" type="button" class="px-3 py-2 rounded-lg border border-slate-600 text-slate-300 text-xs font-semibold" aria-pressed="false">Pending <span id="directory-pending-count"></span></button>
         <button id="directory-disabled" type="button" class="px-3 py-2 rounded-lg border border-slate-600 text-slate-300 text-xs font-semibold" aria-pressed="false">Disabled / Removed <span id="directory-disabled-count"></span></button>
        </div>
        <p id="directory-msg" role="status" class="text-xs text-emerald-300 mb-2"></p>
@@ -626,7 +627,7 @@
   let isDataInitialized = false;
 
   let allMenus = [];
-  let allUsers = [], directoryFilter='current';
+  let allUsers = [], directoryFilter='active';
   let editingItem = null;
   let imageUrl = '', menuImageToken=0, menuImageBusy=false, menuImageError=false, menuSaving=false;
   let currentView = 'login';
@@ -1068,7 +1069,7 @@
   document.getElementById('btn-users').onclick = () => {
     history.pushState({ view: 'modal_users' }, '');
     document.getElementById('users-modal').classList.remove('hidden');
-    directoryFilter='current';byId('directory-msg').textContent='';renderUsersList();
+    directoryFilter='active';byId('directory-msg').textContent='';renderUsersList();
   };
 
   document.getElementById('users-modal-close').onclick = () => history.back();
@@ -1079,16 +1080,15 @@
     if(user.active===true)return 'Active';
     return user.position==='Pending'?'Pending':'Disabled';
   }
-  byId('directory-current').onclick=()=>{directoryFilter='current';renderUsersList();};
+  byId('directory-active').onclick=()=>{directoryFilter='active';renderUsersList();};
+  byId('directory-pending').onclick=()=>{directoryFilter='pending';renderUsersList();};
   byId('directory-disabled').onclick=()=>{directoryFilter='disabled';renderUsersList();};
   function renderUsersList() {
     const list = document.getElementById('users-list');
-    const disabled=allUsers.filter(u=>directoryStatus(u)==='Disabled');
-    const current=allUsers.filter(u=>directoryStatus(u)!=='Disabled');
-    const visible=directoryFilter==='disabled'?disabled:current;
-    byId('directory-current-count').textContent='('+current.length+')';
-    byId('directory-disabled-count').textContent='('+disabled.length+')';
-    for(const filter of ['current','disabled']){
+    const groups={active:allUsers.filter(u=>directoryStatus(u)==='Active'),pending:allUsers.filter(u=>directoryStatus(u)==='Pending'),disabled:allUsers.filter(u=>directoryStatus(u)==='Disabled')};
+    const visible=groups[directoryFilter]||groups.active;
+    for(const filter of ['active','pending','disabled']){
+      byId('directory-'+filter+'-count').textContent='('+groups[filter].length+')';
       const btn=byId('directory-'+filter),selected=filter===directoryFilter;
       btn.setAttribute('aria-pressed',String(selected));
       btn.classList.toggle('border-cyan-500/40',selected);btn.classList.toggle('text-cyan-300',selected);
