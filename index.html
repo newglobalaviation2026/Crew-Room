@@ -495,6 +495,16 @@
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const httpUrl = v => { try { const u = new URL(v); return ['https:','http:'].includes(u.protocol) ? u.href : ''; } catch { return ''; } };
   const gaFreshAppUrl=v=>{const safe=httpUrl(v);if(!safe)return safe;try{const u=new URL(safe);const apps=["hr-cv-personel","passenger-manifest","global-attendance-apps","leaves-global-aviation","flight-monitoring","weather-report","document-return","crew-room","crew-sign-on","flight-release","cabin-service-report-duty","crew-document","flight-following","company-document","daily-maintenance-report","consecutive-pilot","cabin-inventory","crew-mandatory"];if(u.origin==='https://newglobalaviation2026.github.io'&&apps.includes(u.pathname.split('/')[1].toLowerCase()))u.searchParams.set('_ga_fresh',Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));return u.href}catch{return safe}};
+  // Native PWA navigation for the Global Aviation suite; external URLs keep the browser window.
+  const gaModulePaths=new Set(["hr-cv-personel","passenger-manifest","global-attendance-apps","leaves-global-aviation","flight-monitoring","weather-report","document-return","crew-room","crew-sign-on","flight-release","cabin-service-report-duty","crew-document","flight-following","company-document","daily-maintenance-report","consecutive-pilot","cabin-inventory","crew-mandatory"]);
+  function gaIsInternalApp(value){
+    try{const u=new URL(value,location.href);return u.origin===location.origin&&u.origin==='https://newglobalaviation2026.github.io'&&gaModulePaths.has(u.pathname.split('/')[1].toLowerCase());}catch{return false;}
+  }
+  function gaOpenApp(value){
+    const url=gaFreshAppUrl(value);if(!url)return;
+    if(gaIsInternalApp(url))location.assign(url);
+    else window.open(url,'_blank','noopener,noreferrer');
+  }
 
   let brand={...defaultBrand}, stagedLogo='', stagedIcon='', isSuper=false, stops=[], profileStop=null, registering=false, authGeneration=0, observedUid=null, explicitLogout=false, sessionChecking=false;
   // Only a server-confirmed branding document may update installed-app assets.
@@ -533,7 +543,7 @@
   }
   function activateManifest(version){
     if(!navigator.serviceWorker?.controller)return;
-    const manifest=byId('pwa-manifest'), href='./manifest.webmanifest'+(version?'?brand='+version:'');
+    const manifest=byId('pwa-manifest'), href='./manifest.webmanifest?nav=2'+(version?'&brand='+version:'');
     if(manifest.getAttribute('href')!==href)manifest.setAttribute('href',href);
     if(version){
       const icon='./brand-192.png?brand='+version;
@@ -570,7 +580,7 @@
     }
     if(revision!==brandRevision)return;
     const icons=images.map(({url,size})=>({src:url,sizes:size+'x'+size,type:'image/png',purpose:'any'}));
-    const m={id:base.href,start_url:base.href,scope:base.href,name:value.pwaName,short_name:value.pwaShort,description:value.tagline,display:'standalone',theme_color:value.bg,background_color:value.bg,icons};
+    const m={id:base.href,start_url:base.href,scope:new URL('/',base).href,name:value.pwaName,short_name:value.pwaShort,description:value.tagline,display:'standalone',theme_color:value.bg,background_color:value.bg,icons};
     await cache.put(new URL('manifest.webmanifest',base).href,new Response(JSON.stringify(m),{headers:{'Content-Type':'application/manifest+json','Cache-Control':'no-cache'}}));
     if(revision===brandRevision)activateManifest(version);
   }
@@ -1290,7 +1300,7 @@
         if(!checkAccess(menu)) return;
 
         if (subCount > 0) { openSubmenu(menu); }
-         else if (httpUrl(menu.url)) { window.open(gaFreshAppUrl(menu.url), '_blank', 'noopener,noreferrer'); }
+         else if (httpUrl(menu.url)) { gaOpenApp(menu.url); }
       };
     });
 
@@ -1353,7 +1363,7 @@
             if(!checkAccess(item)) return;
             const hasChildren = allMenus.some(m => m.parent_id === item.id);
             if (hasChildren) openSubmenu(item);
-            else if (httpUrl(item.url)) window.open(gaFreshAppUrl(item.url), '_blank', 'noopener,noreferrer');
+            else if (httpUrl(item.url)) gaOpenApp(item.url);
         }
       };
     });
