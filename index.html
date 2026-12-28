@@ -28,7 +28,7 @@
 </script>
 
   <meta charset="UTF-8">
-  <meta name="ga-release-id" content="20261228-directory-license-v2">
+  <meta name="ga-release-id" content="20261229-wib-countdown-v1">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="theme-color" content="#141210">
   <title>Global Aviation · E-Crew</title>
@@ -672,9 +672,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail, deleteUser, setPersistence, browserLocalPersistence, indexedDBLocalPersistence } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
   import { getFirestore, doc, collection, onSnapshot, addDoc, setDoc, getDoc, getDocFromServer, getDocsFromServer, writeBatch, runTransaction, serverTimestamp, Timestamp, query, where, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
   import { firebaseConfig, defaultBrand } from "./config.js";
-  import { mountSubscriptionPanel } from "./subscription-management.mjs?v=20261228-trial3";
-  import { createSubscriptionGate } from "./subscription-access.mjs";
-  import { subscriptionHeaderStatus } from "./subscription-core.mjs?v=20261228-trial3";
+  import { mountSubscriptionPanel } from "./subscription-management.mjs?v=20261229-wib-countdown-v1";
+  import { createSubscriptionGate } from "./subscription-access.mjs?v=20261229-wib-countdown-v1";
+  import { subscriptionHeaderStatus } from "./subscription-core.mjs?v=20261229-wib-countdown-v1";
   // Shared portal session. Integrated apps use this exact name and the same Firebase API key.
   const app = initializeApp(firebaseConfig,"skyops-crew-sso");
   // Installed PWA and browser use identical Firebase client settings. Keep the same auth identity.
