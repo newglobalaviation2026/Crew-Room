@@ -23,7 +23,59 @@
   <title>Global Aviation · E-Crew</title>
   <link rel="icon" href="./icon-192.png?v=ga-20261223" type="image/png">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=ga-20261223">
-  <link id="pwa-manifest" rel="manifest">
+  <link id="pwa-manifest" rel="manifest" href="./manifest.webmanifest">
+<style>
+#ga-install-banner[hidden],#ga-install-details[hidden],#btn-install[hidden]{display:none!important}
+#ga-install-banner{position:fixed;z-index:60;left:50%;bottom:max(12px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(440px,calc(100% - 24px));padding:14px;border:1px solid #a78447;border-radius:18px;background:#211e19;color:#f7f5ee;box-shadow:0 12px 35px #0008;font:500 13px/1.5 Poppins,system-ui,sans-serif}
+#ga-install-banner strong{display:block;font-size:15px;color:#f1d597}
+#ga-install-banner p{margin:5px 0 10px;color:#ddd6ca}
+#ga-install-banner button{border-radius:10px;padding:8px 14px;min-height:40px;font:600 13px Poppins,system-ui,sans-serif}
+#ga-install-action{background:#d4af65;color:#19150d} #ga-install-later{background:#34302b;color:#f7f5ee}
+#ga-install-details{margin-top:10px;padding:9px;border-radius:9px;background:#151310;color:#eee}
+@media print{#ga-install-banner,#btn-install{display:none!important}}
+</style>
+<script>
+(function(){
+'use strict';
+let promptEvent=null,dismissed=false,installedNow=false,initialReady=false;
+const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const modes=['standalone','fullscreen','window-controls-overlay'].map(m=>window.matchMedia('(display-mode: '+m+')'));
+const installedMode=()=>navigator.standalone===true||modes.some(m=>m.matches);
+const el=id=>document.getElementById(id);
+const previouslyInstalled=()=>{try{return localStorage.getItem('gaCrewPwaInstalled')==='1'}catch(_){return false}};
+function noteInstalled(){installedNow=true;promptEvent=null;try{localStorage.setItem('gaCrewPwaInstalled','1')}catch(_){}render()}
+function render(){
+ const banner=el('ga-install-banner'),button=el('btn-install');if(!banner||!button)return;
+ const installed=installedMode()||installedNow;button.hidden=installed;button.classList.toggle('hidden',installed);
+ banner.hidden=installed||dismissed||!initialReady||(!ios&&!promptEvent&&previouslyInstalled());
+ if(promptEvent){el('ga-install-action').textContent='Install app';el('ga-install-copy').textContent='Add E-Crew to your device for quick, full-screen access.'}
+ else if(ios){el('ga-install-action').textContent='How to install';el('ga-install-copy').textContent='Add E-Crew to your iPhone or iPad Home Screen.'}
+ else{el('ga-install-action').textContent='How to install';el('ga-install-copy').textContent='Install E-Crew from your browser when installation is available.'}
+}
+function showHelp(){
+ dismissed=false;initialReady=true;el('ga-install-banner').hidden=false;
+ const details=el('ga-install-details');details.hidden=false;
+ details.textContent=ios?'Open this page in Safari, tap Share, then Add to Home Screen and confirm. If necessary, enable Open as Web App.':'Open your browser menu and choose Install app, Install E-Crew, or Add to Home Screen if available. On Chrome or Edge for PC, look for the install icon in the address bar. Confirm installation.';
+}
+async function activate(){
+ if(installedMode()||installedNow)return;
+ if(!promptEvent){showHelp();return}
+ const p=promptEvent;promptEvent=null;el('ga-install-banner').hidden=true;
+ try{await p.prompt();const choice=await p.userChoice;if(choice?.outcome==='accepted'){noteInstalled();return}dismissed=true}
+ catch(_){showHelp();return}render();
+}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();promptEvent=e;try{localStorage.removeItem('gaCrewPwaInstalled')}catch(_){}if(!dismissed){initialReady=true;render()}});
+window.addEventListener('appinstalled',noteInstalled);
+modes.forEach(m=>m.addEventListener?.('change',render));
+function ready(){
+ el('ga-install-action').addEventListener('click',activate);
+ el('ga-install-later').addEventListener('click',()=>{dismissed=true;el('ga-install-details').hidden=true;render()});
+ el('btn-install').addEventListener('click',activate);
+ if(promptEvent||ios){initialReady=true;render()}else{render();setTimeout(()=>{initialReady=true;render()},1800)}
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready,{once:true});else ready();
+})();
+</script>
 
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
@@ -99,6 +151,7 @@
 </style>
 </head>
 <body class="h-full">
+<aside id="ga-install-banner" hidden aria-label="Install E-Crew"><strong>Install E-Crew</strong><p id="ga-install-copy">Access Crew Room directly from your device.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" id="ga-install-action">Install app</button><button type="button" id="ga-install-later">Not now</button></div><div id="ga-install-details" hidden role="status"></div></aside>
 
   <!-- Loading Awal -->
   <div id="loading-screen" class="h-full w-full flex flex-col items-center justify-center p-4">
@@ -230,11 +283,12 @@
          <div id="admin-controls" class="hidden flex items-center gap-2 sm:gap-3">
           <button id="btn-airport-master" type="button" title="Airport &amp; Location Register" aria-label="Airport &amp; Location Register" class="flex items-center gap-1 bg-blue-500/20 text-blue-200 px-3 py-2 rounded-xl border border-blue-500/30 shrink-0"><i data-lucide="map-pin" class="w-4 h-4"></i><span class="hidden md:inline">Airport Register</span></button>
           <button id="btn-settings" class="hidden bg-amber-500/20 text-amber-200 px-3 py-2 rounded-xl border border-amber-500/30 flex items-center gap-2 shrink-0" title="Application Settings"><i data-lucide="settings" class="w-4 h-4"></i><span class="hidden md:inline">Settings</span></button>
-          <button id="btn-install" class="hidden bg-slate-700 text-white px-3 py-2 rounded-xl shrink-0" title="Install application"><i data-lucide="download" class="w-4 h-4"></i></button>
+
           <button id="btn-positions" class="flex items-center gap-1 sm:gap-2 bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 font-semibold px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl transition border border-emerald-500/30 smooth-button shrink-0" title="Manage Positions"> <i data-lucide="briefcase" class="w-4 h-4"></i> <span class="hidden md:inline">Positions</span> </button>
           <button id="btn-users" class="flex items-center gap-1 sm:gap-2 bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 font-semibold px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl transition border border-indigo-500/30 smooth-button shrink-0" title="Manage Users"> <i data-lucide="users" class="w-4 h-4"></i> <span class="hidden md:inline">Users</span> </button>
           <button id="btn-add" class="flex items-center gap-1 sm:gap-2 premium-gradient text-white font-semibold px-3 py-2 sm:px-5 sm:py-2.5 rounded-xl transition smooth-button shadow-lg shadow-cyan-500/20 shrink-0"> <i data-lucide="plus" class="w-4 h-4"></i> <span class="hidden md:inline">Add Menu</span> </button>
          </div>
+          <button id="btn-install" type="button" hidden aria-label="Install E-Crew" class="hidden bg-slate-700 text-white px-3 py-2 rounded-xl shrink-0" title="Install application"><i data-lucide="download" class="w-4 h-4"></i></button>
          <button id="btn-logout" class="flex items-center gap-2 bg-slate-800/50 hover:bg-slate-700/50 text-slate-300 font-medium px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl transition border border-slate-700/30 smooth-button shrink-0" title="Logout"> <i data-lucide="log-out" class="w-4 h-4"></i> <span class="hidden md:inline">Logout</span> </button>
      </div>
     </div>
@@ -741,9 +795,6 @@
     navigator.serviceWorker.addEventListener('controllerchange',refreshBrandManifest);
     navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready).then(refreshBrandManifest).catch(console.warn);
   }
-  let installPrompt=null;
-  window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;if(isAdmin)byId('btn-install').classList.remove('hidden');});
-  byId('btn-install').onclick=async()=>{if(installPrompt){await installPrompt.prompt();installPrompt=null;byId('btn-install').classList.add('hidden');}};
 
   // ==========================================
   // STATE & VARIABLES
@@ -1136,7 +1187,7 @@
       }
       
       byId('btn-settings').classList.toggle('hidden',!isSuper);
-      byId('btn-install').classList.toggle('hidden',!isAdmin||!installPrompt);
+
       renderMenus();
       lucide.createIcons();
   }
