@@ -1,0 +1,7 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {compactExactKeys as c} from './compact-exact-keys.mjs';
+test('literal exact size and keys',()=>assert.equal(c("d.keys().size() == 2 && d.keys().hasOnly(['a','b'])").source,"d.keys().toSet() == ['a','b'].toSet()"));
+test('both key-list orders, including multiline',()=>{for(const [a,b] of [['hasOnly','hasAll'],['hasAll','hasOnly']])assert.equal(c("d.keys()."+a+"(['a','b'])\n && d.keys()."+b+"(['b','a'])").changes.length,1)});
+test('optional fields, duplicate keys and unequal sizes unchanged',()=>{for(const s of ["d.keys().hasOnly(['a','b']) && d.keys().hasAll(['a'])","d.keys().size() == 2 && d.keys().hasOnly(['a','a'])","d.keys().size() == 3 && d.keys().hasOnly(['a','b'])","d.keys().hasOnly(['a']) && e.keys().hasAll(['a'])"])assert.equal(c(s).source,s)});
+test('comments and strings untouched',()=>{const s="// d.keys().size() == 1 && d.keys().hasOnly(['a'])\n"+'let s = "d.keys().size() == 1 && d.keys().hasOnly([\'a\'])";';assert.equal(c(s).source,s)});
+test('same-prefix receiver is not mistaken',()=>assert.equal(c("o.d.keys().size() == 1 && d.keys().hasOnly(['a'])").changes.length,0));
+test('set equality truth table for all subsets',()=>{let keys=['a','b','c','extra'];for(let mask=0;mask<16;mask++){let present=keys.filter((_,i)=>mask&(1<<i));let valid=present.length===3&&present.every(x=>['a','b','c'].includes(x));let equal=new Set(present).size===3&&['a','b','c'].every(x=>present.includes(x));assert.equal(valid,equal)}});
