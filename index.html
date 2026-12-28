@@ -666,9 +666,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail, deleteUser } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
   import { getFirestore, doc, collection, onSnapshot, addDoc, setDoc, getDoc, getDocFromServer, getDocsFromServer, writeBatch, runTransaction, serverTimestamp, Timestamp, query, where, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
   import { firebaseConfig, defaultBrand } from "./config.js";
-  import { mountSubscriptionPanel } from "./subscription-management.mjs";
+  import { mountSubscriptionPanel } from "./subscription-management.mjs?v=20261228-trial3";
   import { createSubscriptionGate } from "./subscription-access.mjs";
-  import { subscriptionHeaderStatus } from "./subscription-core.mjs";
+  import { subscriptionHeaderStatus } from "./subscription-core.mjs?v=20261228-trial3";
   // Shared portal session. Integrated apps use this exact name and the same Firebase API key.
   const app = initializeApp(firebaseConfig,"skyops-crew-sso");
   const db = getFirestore(app);
