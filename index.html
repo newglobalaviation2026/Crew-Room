@@ -28,7 +28,7 @@
 </script>
 
   <meta charset="UTF-8">
-  <meta name="ga-release-id" content="20261228-manage-license-v1">
+  <meta name="ga-release-id" content="20261228-suite-scope-v1">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="theme-color" content="#141210">
   <title>Global Aviation · E-Crew</title>
@@ -831,7 +831,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     }
     if(revision!==brandRevision)return;
     const icons=images.map(({url,size})=>({src:url,sizes:size+'x'+size,type:'image/png',purpose:'any'}));
-    const m={id:'/Crew-Room/',start_url:'/Crew-Room/',scope:'/Crew-Room/',name:value.pwaName,short_name:value.pwaShort,description:value.tagline,display:'standalone',theme_color:value.bg,background_color:value.bg,icons};
+    const m={id:'/Crew-Room/',start_url:'/Crew-Room/',scope:'/',name:value.pwaName,short_name:value.pwaShort,description:value.tagline,display:'standalone',theme_color:value.bg,background_color:value.bg,icons};
     await cache.put(new URL('manifest.webmanifest',base).href,new Response(JSON.stringify(m),{headers:{'Content-Type':'application/manifest+json','Cache-Control':'no-cache'}}));
     if(revision===brandRevision)activateManifest(version);
   }
