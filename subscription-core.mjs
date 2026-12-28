@@ -1,5 +1,5 @@
 // Global Aviation subscription plan model (calendar months; business dates use Asia/Jakarta).
-export const PLANS=Object.freeze({'12_months':{label:'12 Months',months:12},'24_months':{label:'24 Months',months:24},lifetime:{label:'Lifetime',months:null}});
+export const PLANS=Object.freeze({'12_months':{label:'12 Months',months:12},'24_months':{label:'24 Months',months:24},lifetime:{label:'Lifetime',months:null},trial_7:{label:'Trial · 7 Days',days:7},trial_14:{label:'Trial · 14 Days',days:14},trial_30:{label:'Trial · 30 Days',days:30}});
 const JAKARTA_OFFSET=7*60*60*1000;
 const DAY=86400000;
 export function toMillis(value){
@@ -31,6 +31,9 @@ export function previewPlan(license,plan,now){
  const status=statusOf(license,now);
  if(status.state==='lifetime'&&plan!=='lifetime')throw new Error('Lifetime plan cannot be shortened by renewal');
  if(status.state==='lifetime'&&plan==='lifetime')throw new Error('Lifetime plan is already active');
+ const trial=PLANS[plan].days;
+ if(trial&&license!==null&&license!==undefined)throw new Error('Trial is available only for a newly configured company. Choose a paid plan to renew.');
+ if(trial)return {plan,periodStart:now,expiresAt:now+trial*DAY,extendsFrom:now};
  const existingExpiry=toMillis(license?.expiresAt);
  const periodStart=status.active&&existingExpiry!==null?Math.max(now,existingExpiry):now;
  // Upgrade to lifetime is effective immediately; annual renewals retain remaining time.
