@@ -282,7 +282,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
      <div class="flex items-center gap-2 sm:gap-3 shrink-0 overflow-x-auto no-scrollbar">
          <div id="admin-controls" class="hidden flex items-center gap-2 sm:gap-3">
           <button id="btn-airport-master" type="button" title="Airport &amp; Location Register" aria-label="Airport &amp; Location Register" class="flex items-center gap-1 bg-blue-500/20 text-blue-200 px-3 py-2 rounded-xl border border-blue-500/30 shrink-0"><i data-lucide="map-pin" class="w-4 h-4"></i><span class="hidden md:inline">Airport Register</span></button>
-          <button id="btn-settings" class="hidden bg-amber-500/20 text-amber-200 px-3 py-2 rounded-xl border border-amber-500/30 flex items-center gap-2 shrink-0" title="Application Settings"><i data-lucide="settings" class="w-4 h-4"></i><span class="hidden md:inline">Settings</span></button>
+          <button id="btn-subscription" type="button" class="hidden bg-amber-500/20 text-amber-200 px-3 py-2 rounded-xl border border-amber-500/30 shrink-0" title="Subscription Management" aria-label="Subscription Management"><i data-lucide="credit-card" class="w-4 h-4"></i><span class="hidden md:inline">Subscribe</span></button>
+           <button id="btn-settings" class="hidden bg-amber-500/20 text-amber-200 px-3 py-2 rounded-xl border border-amber-500/30 flex items-center gap-2 shrink-0" title="Application Settings"><i data-lucide="settings" class="w-4 h-4"></i><span class="hidden md:inline">Settings</span></button>
 
           <button id="btn-positions" class="flex items-center gap-1 sm:gap-2 bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 font-semibold px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl transition border border-emerald-500/30 smooth-button shrink-0" title="Manage Positions"> <i data-lucide="briefcase" class="w-4 h-4"></i> <span class="hidden md:inline">Positions</span> </button>
           <button id="btn-users" class="flex items-center gap-1 sm:gap-2 bg-indigo-500/20 text-indigo-300 hover:bg-indigo-500/30 font-semibold px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl transition border border-indigo-500/30 smooth-button shrink-0" title="Manage Users"> <i data-lucide="users" class="w-4 h-4"></i> <span class="hidden md:inline">Users</span> </button>
@@ -620,11 +621,32 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  </section>
  </fieldset>
 </dialog>
+<dialog id="subscription-dialog" class="rounded-2xl p-0 w-[min(95vw,560px)] max-h-[90vh] overflow-auto bg-slate-900 text-white border border-amber-500/30">
+ <div class="p-5 space-y-4">
+  <div class="flex justify-between items-center gap-3"><h2 class="text-xl font-bold text-amber-200">Subscription Management</h2><button type="button" id="subscription-close" aria-label="Close subscription" class="text-slate-300 text-2xl">×</button></div>
+  <div class="rounded-xl border border-slate-700 p-4 space-y-2">
+   <p class="font-bold">Global Aviation</p>
+   <div class="flex justify-between"><span>Status</span><strong id="subscription-status">Not verified</strong></div>
+   <div class="flex justify-between"><span>Current plan</span><strong id="subscription-plan">—</strong></div>
+   <div class="flex justify-between"><span>Activation / renewal</span><strong id="subscription-start">—</strong></div>
+   <div class="flex justify-between"><span>Expiry date</span><strong id="subscription-expiry">—</strong></div>
+   <div class="flex justify-between"><span>Days remaining</span><strong id="subscription-days">—</strong></div>
+  </div>
+  <p class="text-xs text-amber-200">License management is available. Automatic access enforcement is pending rollout.</p>
+  <label for="subscription-choice" class="block font-semibold text-sm">Subscription period</label>
+  <select id="subscription-choice" class="w-full rounded-lg bg-slate-800 border border-slate-600 p-3 text-white"><option value="12_months">12 Months</option><option value="24_months">24 Months</option><option value="lifetime">Lifetime</option><optgroup label="Demo trial"><option value="trial_7">Trial · 7 Days</option><option value="trial_14">Trial · 14 Days</option><option value="trial_30">Trial · 30 Days</option></optgroup></select>
+  <p id="subscription-preview" class="text-sm text-amber-200"></p>
+  <p id="subscription-authority" class="text-xs text-slate-300"></p>
+  <button id="subscription-save" type="button" disabled class="w-full rounded-xl bg-amber-400 text-slate-950 font-bold p-3 disabled:opacity-40">Apply subscription</button>
+  <p id="subscription-message" role="status" class="text-sm text-slate-200"></p>
+ </div>
+</dialog>
 <script type="module">
   import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
   import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail, deleteUser } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-  import { getFirestore, doc, collection, onSnapshot, addDoc, setDoc, getDoc, getDocFromServer, getDocsFromServer, writeBatch, runTransaction, serverTimestamp, query, where, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+  import { getFirestore, doc, collection, onSnapshot, addDoc, setDoc, getDoc, getDocFromServer, getDocsFromServer, writeBatch, runTransaction, serverTimestamp, Timestamp, query, where, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
   import { firebaseConfig, defaultBrand } from "./config.js";
+  import { mountSubscriptionPanel } from "./subscription-management.mjs";
   // Shared portal session. Integrated apps use this exact name and the same Firebase API key.
   const app = initializeApp(firebaseConfig,"skyops-crew-sso");
   const db = getFirestore(app);
@@ -1084,6 +1106,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
        profileStop=onSnapshot(ref,{includeMetadataChanges:true},acceptProfile,err=>{if(!stillCurrent())return;sessionChecking=false;loginScreen('Account signed in, but profile access could not be verified ('+(err.code||'database error')+'). Try again.');dbError(err);});
     }catch(e){if(!stillCurrent())return;sessionChecking=false;loginScreen('Account signed in, but profile verification failed ('+(e.code||'database error')+'). Try again.');dbError(e);}
   }
+  mountSubscriptionPanel({db,auth,doc,getDocFromServer,runTransaction,serverTimestamp,Timestamp,isSuper:()=>isSuper});
   onAuthStateChanged(auth,user=>{void validateSession(user);});
 
   // ==========================================
@@ -1187,6 +1210,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       }
       
       byId('btn-settings').classList.toggle('hidden',!isSuper);
+      byId('btn-subscription').classList.toggle('hidden',!isSuper);
 
       renderMenus();
       lucide.createIcons();
