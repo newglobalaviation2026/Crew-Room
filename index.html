@@ -1130,8 +1130,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     }catch(e){if(!stillCurrent())return;sessionChecking=false;loginScreen('Account signed in, but profile verification failed ('+(e.code||'database error')+'). Try again.');dbError(e);}
   }
   const subscriptionGate=createSubscriptionGate({db,doc,onSnapshot,onDetails:info=>{
-    const bar=byId('subscription-header');bar.classList.toggle('hidden',!isSuper||!info.uid);
-    if(!isSuper||!info.uid)return;
+    const visible=!!info.uid&&currentUser?.active===true&&currentUser.id===info.uid&&auth.currentUser?.uid===info.uid;
+    const bar=byId('subscription-header');bar.classList.toggle('hidden',!visible);
+    if(!visible)return;
     const v=subscriptionHeaderStatus(info.license,info.now,info.verified);
     if(info.state==='unverified'){v.label='WARNING';v.tone='warning';v.remaining='Unable to verify status';}
     byId('subscription-header-plan').textContent=v.plan==='Subscription'?v.plan:'Subscription · '+v.plan;
