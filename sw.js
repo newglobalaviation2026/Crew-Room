@@ -9,9 +9,9 @@ async function ownManifest(cache,canonical){
   if(cached){
     try {
       const m=await cached.json();
-      // Retain existing company branding; migrate legacy root-wide manifest in memory.
+      // Keep unique Crew Room identity and branding; cover the same-origin suite without expanding service-worker scope.
       if(m && Array.isArray(m.icons) && m.icons.length){
-        const own={...m,id:identity,start_url:identity,scope:identity};
+        const own={...m,id:identity,start_url:identity,scope:'/'};
         return new Response(JSON.stringify(own),{headers:{'Content-Type':'application/manifest+json','Cache-Control':'no-cache'}});
       }
     }catch(_){}
