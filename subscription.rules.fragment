@@ -1,11 +1,13 @@
 // INSERT INSIDE match /databases/{database}/documents, after review.
 // Model: skyopsSubscription/license uses plan (12_months,24_months,lifetime),
 // periodStart, createdAt, updatedAt (timestamps), expiresAt (timestamp or null),
-// revision (integer). No PII. Only a trusted custom claim can change the contract.
+// revision (integer). No PII. Only an active, non-anonymous Crew Room Super Admin can change the contract.
 // This is a staged rules fragment, NOT a complete production ruleset.
 function gaSubManager() {
-  return request.auth != null && request.auth.token.get('skyopsSubscriptionAdmin', false) == true
-    && request.auth.token.firebase.sign_in_provider != 'anonymous';
+  return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous'
+    && exists(/databases/$(database)/documents/skyopsCrewProfiles/$(request.auth.uid))
+    && get(/databases/$(database)/documents/skyopsCrewProfiles/$(request.auth.uid)).data.active == true
+    && get(/databases/$(database)/documents/skyopsCrewProfiles/$(request.auth.uid)).data.role == 'superadmin';
 }
 function gaSubValid(d, base) {
   return d.keys().size() == 6 && d.keys().hasOnly(['plan','periodStart','expiresAt','createdAt','updatedAt','revision'])
@@ -17,7 +19,10 @@ function gaSubValid(d, base) {
        || (d.plan == '24_months' && d.expiresAt is timestamp
          && d.expiresAt >= base + duration.value(730,'d') - duration.value(2,'m')
          && d.expiresAt <= base + duration.value(731,'d') + duration.value(2,'m'))
-       || (d.plan == 'lifetime' && d.expiresAt == null));
+       || (d.plan == 'lifetime' && d.expiresAt == null)
+       || (d.plan == 'trial_7' && d.expiresAt is timestamp && d.expiresAt >= base + duration.value(7,'d') - duration.value(2,'m') && d.expiresAt <= base + duration.value(7,'d') + duration.value(2,'m'))
+       || (d.plan == 'trial_14' && d.expiresAt is timestamp && d.expiresAt >= base + duration.value(14,'d') - duration.value(2,'m') && d.expiresAt <= base + duration.value(14,'d') + duration.value(2,'m'))
+       || (d.plan == 'trial_30' && d.expiresAt is timestamp && d.expiresAt >= base + duration.value(30,'d') - duration.value(2,'m') && d.expiresAt <= base + duration.value(30,'d') + duration.value(2,'m')));
 }
 function gaSubRenewBase(d) {
   return d.expiresAt is timestamp && d.expiresAt > request.time ? d.expiresAt : request.time;
@@ -26,13 +31,13 @@ function gaSubscriptionLive() {
   let d = get(/databases/$(database)/documents/skyopsSubscription/license).data;
   return d.periodStart is timestamp && d.periodStart <= request.time &&
     ((d.plan == 'lifetime' && d.expiresAt == null) ||
-      (d.plan in ['12_months','24_months'] && d.expiresAt is timestamp && request.time < d.expiresAt));
+      (d.plan in ['12_months','24_months','trial_7','trial_14','trial_30'] && d.expiresAt is timestamp && request.time < d.expiresAt));
 }
 match /skyopsSubscription/license {
   allow get: if request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous';
   allow create: if gaSubManager() && gaSubValid(request.resource.data,request.time)
     && request.resource.data.createdAt == request.time && request.resource.data.revision == 1;
-  allow update: if gaSubManager() && resource.data.plan != 'lifetime'
+  allow update: if gaSubManager() && resource.data.plan != 'lifetime' && request.resource.data.plan in ['12_months','24_months','lifetime']
     && gaSubValid(request.resource.data,gaSubRenewBase(resource.data))
     && request.resource.data.createdAt == resource.data.createdAt
     && request.resource.data.revision == resource.data.revision + 1;
