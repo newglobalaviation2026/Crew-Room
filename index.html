@@ -228,6 +228,7 @@
      </div>
      <div class="flex items-center gap-2 sm:gap-3 shrink-0 overflow-x-auto no-scrollbar">
          <div id="admin-controls" class="hidden flex items-center gap-2 sm:gap-3">
+          <button id="btn-airport-master" type="button" title="Airport &amp; Location Register" aria-label="Airport &amp; Location Register" class="flex items-center gap-1 bg-blue-500/20 text-blue-200 px-3 py-2 rounded-xl border border-blue-500/30 shrink-0"><i data-lucide="map-pin" class="w-4 h-4"></i><span class="hidden md:inline">Airport Register</span></button>
           <button id="btn-settings" class="hidden bg-amber-500/20 text-amber-200 px-3 py-2 rounded-xl border border-amber-500/30 flex items-center gap-2 shrink-0" title="Application Settings"><i data-lucide="settings" class="w-4 h-4"></i><span class="hidden md:inline">Settings</span></button>
           <button id="btn-install" class="hidden bg-slate-700 text-white px-3 py-2 rounded-xl shrink-0" title="Install application"><i data-lucide="download" class="w-4 h-4"></i></button>
           <button id="btn-positions" class="flex items-center gap-1 sm:gap-2 bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 font-semibold px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl transition border border-emerald-500/30 smooth-button shrink-0" title="Manage Positions"> <i data-lucide="briefcase" class="w-4 h-4"></i> <span class="hidden md:inline">Positions</span> </button>
@@ -524,6 +525,19 @@
     <div class="settings-footer"><p id="settings-msg" class="text-sm text-cyan-400 mb-2" role="status"></p><button id="save-settings" class="premium-gradient rounded-xl py-3 w-full font-semibold text-white" type="submit">Save application settings</button></div>
   </form>
 </dialog>
+<dialog id="airport-master-dialog" class="bg-slate-900 text-white rounded-2xl p-5 w-[min(94vw,760px)] max-h-[90vh] overflow-y-auto">
+  <div class="flex items-center justify-between gap-3 mb-3"><h2 class="text-lg font-bold">Airport &amp; Location Register</h2><button type="button" id="airport-close" class="p-2" aria-label="Close">×</button></div><p id="airport-sync" role="status" class="text-xs text-slate-300 my-3">Connecting…</p>
+  <form id="airport-master-form" class="space-y-3">
+  <label class="master-label">Location type<select id="airport-kind" class="master-input"><option value="airport">Airport</option><option value="site">Helicopter landing site / other location</option></select></label>
+  <div class="grid grid-cols-2 gap-2"><label class="master-label">ICAO / location code<input id="airport-code" class="master-input uppercase" required maxlength="4" placeholder="WIHH"></label><label class="master-label" id="airport-iata-row">IATA<input id="airport-iata" class="master-input uppercase" maxlength="3" placeholder="HLP"></label></div>
+  <label id="airport-noiata-row" class="text-xs text-slate-300 flex gap-2 items-center"><input type="checkbox" id="airport-noiata"> Verified airport without IATA code</label>
+  <label class="master-label">Location name<input id="airport-name" class="master-input" required maxlength="120" placeholder="Halim Perdanakusuma"></label>
+  <label class="master-label">Verification source<input id="airport-source" class="master-input" required maxlength="120" placeholder="Official airport reference / company register"></label>
+  <div class="flex gap-2"><button type="button" id="airport-reset" class="flex-1 border border-slate-600 rounded-xl p-2">New / Reset</button><button type="submit" id="airport-save" disabled class="flex-1 premium-gradient text-white rounded-xl p-2 font-semibold">Save Location</button></div></form>
+  <section class="border border-slate-700 rounded-xl p-3 mt-4 space-y-2"><div class="flex items-center justify-between gap-2"><strong>Indonesia Airport Directory</strong><span id="airport-indonesia-count" class="text-xs text-slate-300">Checking…</span></div><p class="text-xs text-slate-400">Import all available Indonesia airports by ICAO. Existing entries remain unchanged; IATA is left blank where not published. Verify current operational data against AIP.</p><button type="button" id="airport-import-indonesia" disabled class="premium-gradient rounded-xl p-3 text-white font-semibold w-full">Import All Indonesia Airports</button></section><p id="airport-status" role="status" class="text-sm text-cyan-300 my-3"></p><h3 class="font-semibold mt-4">Company Register</h3><input id="airport-search" class="master-input" type="search" placeholder="Search saved location or code"><div id="airport-list" class="space-y-2 my-2"></div>
+  <details class="border border-slate-700 rounded-xl p-3 my-3"><summary class="font-semibold cursor-pointer">Import from airport reference</summary><p class="text-xs text-slate-400 my-2">Search by name, ICAO or IATA. Select Import, review and Save. Reference only; verify official operational data.</p><input id="airport-catalog-search" class="master-input" type="search" placeholder="Search airport code or name"><button type="button" id="airport-import-matches" class="my-2 w-full border border-slate-600 rounded-lg p-2 text-sm">Import all shown (max 100)</button><div id="airport-catalog" class="max-h-64 overflow-auto"></div></details>
+  <details class="border border-slate-700 rounded-xl p-3"><summary class="font-semibold cursor-pointer">Existing application locations</summary><div id="airport-legacy" class="max-h-64 overflow-auto space-y-1 mt-3"></div></details>
+  </dialog>
 <dialog id="central-master-dialog" class="bg-slate-900 text-white rounded-2xl p-5 w-[min(94vw,720px)] max-h-[90vh] overflow-y-auto">
  <div class="flex justify-between items-center mb-5"><h2 class="text-xl font-bold">Central Registers</h2><button id="central-close" type="button" class="text-slate-300 text-xl" aria-label="Close">×</button></div>
  <p id="central-msg" class="text-sm text-amber-200 mb-4" role="status"></p>
@@ -765,7 +779,7 @@
       history.pushState({ view: 'init' }, '');
   }
 
-  function clearSession(){delete byId('app').dataset.gaBootPreview;gaVisualPreview=false;byId('app').inert=false;if(byId('central-master-dialog').open)byId('central-master-dialog').close();byId('menu-grid').replaceChildren();byId('submenu-grid').replaceChildren();currentUser=null;isAdmin=false;isSuper=false;allMenus=[];allUsers=[];isDataInitialized=false;menuLoadError=false;++dataGeneration;stops.forEach(f=>f());stops=[];byId('empty-state').classList.add('hidden');}
+  function clearSession(){if(byId('airport-master-dialog').open)byId('airport-master-dialog').close();delete byId('app').dataset.gaBootPreview;gaVisualPreview=false;byId('app').inert=false;if(byId('central-master-dialog').open)byId('central-master-dialog').close();byId('menu-grid').replaceChildren();byId('submenu-grid').replaceChildren();currentUser=null;isAdmin=false;isSuper=false;allMenus=[];allUsers=[];isDataInitialized=false;menuLoadError=false;++dataGeneration;stops.forEach(f=>f());stops=[];byId('empty-state').classList.add('hidden');}
   function loginScreen(message=''){
      gaClearPreview();clearSession();if(byId('settings-dialog').open)byId('settings-dialog').close();['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay'].forEach(id=>byId(id).classList.add('hidden'));byId('loading-screen').classList.add('hidden');byId('app').classList.add('hidden');byId('login-screen').classList.remove('hidden');
     byId('view-login').classList.remove('hidden');byId('view-register').classList.add('hidden');byId('view-forgot').classList.add('hidden');
@@ -1010,7 +1024,7 @@
         const p=snap.data();
         if(!p||p.active!==true){loginScreen(p?.position==='Pending'?'Account pending administrator approval.':'Crew Room access is disabled. Contact your administrator.');return;}
         const changed=!currentUser||currentUser.role!==p.role||currentUser.position!==p.position;
-        if(changed){if(byId('central-master-dialog').open)byId('central-master-dialog').close();if(byId('settings-dialog').open)byId('settings-dialog').close();['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay'].forEach(id=>byId(id).classList.add('hidden'));}
+        if(changed){if(byId('airport-master-dialog').open)byId('airport-master-dialog').close();if(byId('central-master-dialog').open)byId('central-master-dialog').close();if(byId('settings-dialog').open)byId('settings-dialog').close();['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay'].forEach(id=>byId(id).classList.add('hidden'));}
         currentUser=profileRecord(p,user.uid);isSuper=p.role==='superadmin';isAdmin=isSuper||p.role==='admin';
         if(changed){allMenus=[];allUsers=[];isDataInitialized=false;menuLoadError=false;history.replaceState({view:'dashboard'},'');showAppDashboard();startData();}else{byId('dash-welcome').textContent=isAdmin?`🔐 ${isSuper?'Super Admin':'Admin'} Panel - Welcome, ${p.name}`:`✈️ Welcome, ${p.rank&&p.rank!=='-'?p.rank+' ':''}${p.name}!`;}
       };
@@ -1806,6 +1820,8 @@ window.gaReleaseSafeToReload=(visible)=>{try{return !!(!!currentUser&&currentVie
  void check(true);
 })();
 </script>
+<script src="./airport-format.js?v=ga-20261228"></script>
+<script type="module" src="./location-register-admin.js?v=ga-20261228"></script>
 </body>
 </html>
 
