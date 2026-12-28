@@ -1,4 +1,4 @@
-import {statusOf,toMillis} from './subscription-core.mjs';
+import {statusOf,toMillis,nextJakartaMidnight} from './subscription-core.mjs?v=20261229-wib-countdown-v1';
 
 // Shared client-side gate. Firestore Security Rules remain the authority.
 export function createSubscriptionGate({db,doc,onSnapshot,onChange,onDetails,now=Date.now,setTimer=setTimeout,clearTimer=clearTimeout}){
@@ -16,7 +16,7 @@ export function createSubscriptionGate({db,doc,onSnapshot,onChange,onDetails,now
    const expiry=toMillis(license?.expiresAt);
    if(expiry!==null){
      // When a status view is present, update at each remaining-day boundary as well as expiry.
-     const countdownBoundary=onDetails?expiry-t-(Math.ceil((expiry-t)/86400000)-1)*86400000:Infinity;
+     const countdownBoundary=onDetails?nextJakartaMidnight(t)-t:Infinity;
      timer=setTimer(evaluate,Math.max(1,Math.min(2147483647,expiry-t,countdownBoundary)));
    }
    details();
