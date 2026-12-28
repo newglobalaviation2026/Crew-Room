@@ -743,6 +743,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   });
 
   let brand={...defaultBrand}, stagedLogo='', stagedIcon='', isSuper=false, stops=[], profileStop=null, registering=false, authGeneration=0, observedUid=null, explicitLogout=false, sessionChecking=false, sessionRetryPending=false;
+  let savedRetryTimer=null,savedRetryCount=0,savedRetryRefresh=false;
   // Only a server-confirmed branding document may update installed-app assets.
   // The previous startup write published the placeholder before Firebase responded.
   const brandBase=new URL('./',location.href);
@@ -878,7 +879,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
   function clearSession(){subscriptionGate.reset();if(byId('subscription-dialog').open)byId('subscription-dialog').close();if(byId('airport-master-dialog').open)byId('airport-master-dialog').close();delete byId('app').dataset.gaBootPreview;gaVisualPreview=false;byId('app').inert=false;if(byId('central-master-dialog').open)byId('central-master-dialog').close();byId('menu-grid').replaceChildren();byId('submenu-grid').replaceChildren();currentUser=null;isAdmin=false;isSuper=false;allMenus=[];allUsers=[];isDataInitialized=false;menuLoadError=false;++dataGeneration;stops.forEach(f=>f());stops=[];byId('empty-state').classList.add('hidden');}
   function loginScreen(message=''){
-     sessionRetryPending=false;byId('retry-saved-session').classList.add('hidden');
+     cancelSavedRetry();sessionRetryPending=false;byId('retry-saved-session').classList.add('hidden');
      gaClearPreview();clearSession();if(byId('settings-dialog').open)byId('settings-dialog').close();['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay'].forEach(id=>byId(id).classList.add('hidden'));byId('loading-screen').classList.add('hidden');byId('app').classList.add('hidden');byId('login-screen').classList.remove('hidden');
     byId('view-login').classList.remove('hidden');byId('view-register').classList.add('hidden');byId('view-forgot').classList.add('hidden');
     byId('login-error').textContent=message;byId('login-error').classList.toggle('hidden',!message);
@@ -1091,22 +1092,37 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     else if(!lastBrand()&&!confirmedBrand)applyBrand(defaultBrand,true);
   },dbError);
   onSnapshot(positionRef,snap=>{currentPositions=snap.exists()&&Array.isArray(snap.data().items)?snap.data().items.filter(p=>typeof p==='string'&&p!=='*'):DEFAULT_POSITIONS_LIST;populatePositionDropdowns();if(isAdmin)renderPositionsList();},dbError);
+  function cancelSavedRetry(){if(savedRetryTimer!==null){clearTimeout(savedRetryTimer);savedRetryTimer=null;}}
   function showSavedSessionRetry(user,error){
     if(!user||auth.currentUser?.uid!==user.uid)return;
-    loginScreen("Your sign-in is still saved. Account access could not be verified. Retry when connected.");
+    const code=String(error?.code||'').split('/').pop();
+    const accessError=['permission-denied','unauthenticated','user-token-expired','invalid-user-token'].includes(code);
+    savedRetryRefresh=accessError;
+    loginScreen(accessError?"Your sign-in is saved, but account access could not be verified. Retry saved login.":"Your sign-in is saved. Reconnecting to verify your account; no password is needed.");
     sessionRetryPending=true;byId('retry-saved-session').classList.remove('hidden');dbError(error);
+    const delays=[1200,3500,8000];
+    if(savedRetryCount<(accessError?1:delays.length)){
+      const uid=user.uid,generation=authGeneration,delay=delays[savedRetryCount++];
+      savedRetryTimer=setTimeout(()=>{savedRetryTimer=null;if(auth.currentUser?.uid===uid&&authGeneration===generation)void resumeSavedSession();},delay);
+    }else if(!accessError)byId('login-error').textContent="Your sign-in is saved. The server could not confirm access. Tap Retry saved login when connected.";
   }
-  function resumeSavedSession(){
-    if(!sessionRetryPending||sessionChecking||registering||explicitLogout||!auth.currentUser)return;
-    sessionRetryPending=false;void validateSession(auth.currentUser);
+  async function resumeSavedSession(manual=false){
+    if(!sessionRetryPending||sessionChecking||registering||explicitLogout||!auth.currentUser||byId('view-login').classList.contains('hidden'))return;
+    if(!manual&&byId('login-pass').value)return;
+    cancelSavedRetry();if(manual)savedRetryCount=0;
+    const user=auth.currentUser,generation=authGeneration,refresh=savedRetryRefresh;
+    sessionRetryPending=false;sessionChecking=true;
+    if(refresh){try{await user.getIdToken(true);}catch(e){if(generation===authGeneration&&auth.currentUser?.uid===user.uid){sessionChecking=false;showSavedSessionRetry(user,e);}return;}}
+    if(generation!==authGeneration||auth.currentUser?.uid!==user.uid||explicitLogout||registering)return;
+    sessionChecking=false;void validateSession(user);
   }
-  byId('retry-saved-session').onclick=resumeSavedSession;
-  window.addEventListener('online',resumeSavedSession);
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeSavedSession()});
+  byId('retry-saved-session').onclick=()=>void resumeSavedSession(true);
+  window.addEventListener('online',()=>void resumeSavedSession());
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)void resumeSavedSession()});
   async function validateSession(user){
-    sessionRetryPending=false;byId('retry-saved-session').classList.add('hidden');
+    cancelSavedRetry();sessionRetryPending=false;byId('retry-saved-session').classList.add('hidden');
     const generation=++authGeneration, previousUid=observedUid;
-    observedUid=user?.uid||null;
+    observedUid=user?.uid||null;if(previousUid!==observedUid){savedRetryCount=0;savedRetryRefresh=false;}
     if(profileStop){profileStop();profileStop=null;}
     sessionChecking=false;clearSession();
     if(!user){
@@ -1131,7 +1147,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       if(!stillCurrent())return;
       const acceptProfile=snap=>{
         if(!stillCurrent()||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
-        sessionChecking=false;
+        sessionChecking=false;savedRetryCount=0;savedRetryRefresh=false;cancelSavedRetry();
         const p=snap.data();
         if(!p||p.active!==true){loginScreen(p?.position==='Pending'?'Account pending administrator approval.':'Crew Room access is disabled. Contact your administrator.');return;}
         const changed=!currentUser||currentUser.role!==p.role||currentUser.position!==p.position;
@@ -1248,7 +1264,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     }catch(err){if(created){try{await deleteUser(created);}catch{await signOut(auth).catch(()=>{});}}message('r-form-msg',err.code==='auth/email-already-in-use'?'This email is already registered. Return to Login and use your existing password.':err.code||'Registration failed');}finally{registering=false;btn.disabled=false;}
   };
   byId('login-form').onsubmit=async e=>{
-    e.preventDefault();const btn=e.target.querySelector('button[type=submit]');btn.disabled=true;
+    e.preventDefault();const btn=e.target.querySelector('button[type=submit]');btn.disabled=true;cancelSavedRetry();sessionRetryPending=false;savedRetryCount=0;savedRetryRefresh=false;
     try{const identifier=byId('login-user').value.trim().toLowerCase();const email=identifier==='superadmin'?superAdminLoginEmail:identifier;byId('login-error').classList.add('hidden');try{await setPersistence(auth,browserLocalPersistence)}catch(e){console.warn('Persistent browser authentication unavailable; using supported Firebase persistence.',e.code)}const result=await signInWithEmailAndPassword(auth,email,byId('login-pass').value);byId('login-pass').value='';if(!currentUser&&!sessionChecking&&auth.currentUser?.uid===result.user.uid)void validateSession(result.user);}
     catch(err){message('login-error','Login failed. Check your email/username and password.');}finally{btn.disabled=false;}
   };
@@ -1291,7 +1307,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   document.getElementById('btn-logout').onclick = () => doLogout();
 
   async function doLogout(){
-    explicitLogout=true;++authGeneration;sessionChecking=false;if(profileStop){profileStop();profileStop=null;}clearSession();
+    explicitLogout=true;cancelSavedRetry();sessionRetryPending=false;savedRetryCount=0;savedRetryRefresh=false;++authGeneration;sessionChecking=false;if(profileStop){profileStop();profileStop=null;}clearSession();
     if(byId('settings-dialog').open)byId('settings-dialog').close();
     ['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay'].forEach(id=>byId(id).classList.add('hidden'));
     try{await signOut(auth);byId('login-form').reset();loginScreen();}finally{explicitLogout=false;}
