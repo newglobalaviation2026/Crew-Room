@@ -1,0 +1,17 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {PLANS,addCalendarMonths,statusOf,previewPlan,formatDate} from './subscription-core.mjs';
+const at=s=>Date.parse(s);
+const now=at('2026-12-28T00:00:00+07:00');
+test('three packages only',()=>assert.deepEqual(Object.keys(PLANS),['12_months','24_months','lifetime']));
+test('initial plan 12 months',()=>assert.equal(previewPlan(null,'12_months',now).expiresAt,at('2027-12-28T00:00:00+07:00')));
+test('24 months',()=>assert.equal(previewPlan(null,'24_months',now).expiresAt,at('2028-12-28T00:00:00+07:00')));
+test('lifetime has no expiry',()=>assert.equal(previewPlan(null,'lifetime',now).expiresAt,null));
+test('leap day clamps',()=>assert.equal(addCalendarMonths(at('2028-02-29T10:30:00+07:00'),12),at('2029-02-28T10:30:00+07:00')));
+test('renew early without forfeiting paid time',()=>assert.equal(previewPlan({plan:'12_months',periodStart:now-1000,expiresAt:at('2027-12-28T00:00:00+07:00')},'24_months',now).expiresAt,at('2029-12-28T00:00:00+07:00')));
+test('expired restarts now',()=>assert.equal(previewPlan({plan:'12_months',periodStart:now-2000,expiresAt:now-1000},'12_months',now).expiresAt,at('2027-12-28T00:00:00+07:00')));
+test('exact expiration denies',()=>assert.equal(statusOf({plan:'12_months',periodStart:now-1000,expiresAt:now},now).active,false));
+test('missing or malformed license fails closed',()=>{assert.equal(statusOf(null,now).active,false);assert.equal(statusOf({plan:'lifetime',periodStart:now,expiresAt:now},now).active,false)});
+test('warning threshold 30 days',()=>assert.equal(statusOf({plan:'12_months',periodStart:now-1000,expiresAt:now+30*86400000},now).state,'expiring'));
+test('lifetime cannot accidentally downgrade',()=>assert.throws(()=>previewPlan({plan:'lifetime',periodStart:now-1000,expiresAt:null},'12_months',now)));
+test('local date displayed Jakarta',()=>assert.equal(formatDate(now),'28 Dec 2026'));
