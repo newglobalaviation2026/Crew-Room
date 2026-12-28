@@ -1,9 +1,9 @@
 {
   "name": "Global Aviation E-Crew",
   "short_name": "GA E-Crew",
-  "id": "./",
-  "start_url": "./",
-  "scope": "/",
+  "id": "/Crew-Room/",
+  "start_url": "/Crew-Room/",
+  "scope": "/Crew-Room/",
   "description": "Excellence Beyond Horizons",
   "display": "standalone",
   "background_color": "#141210",

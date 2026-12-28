@@ -37,7 +37,7 @@
   <title>Global Aviation · E-Crew</title>
   <link rel="icon" href="./icon-192.png?v=ga-20261228-icon" type="image/png">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=ga-20261228-icon">
-  <link id="pwa-manifest" rel="manifest" href="./manifest.webmanifest">
+  <link id="pwa-manifest" rel="manifest" href="./manifest.webmanifest?identity=2">
 <style>
 #ga-install-banner[hidden],#ga-install-details[hidden],#btn-install[hidden]{display:none!important}
 #ga-install-banner{position:fixed;z-index:60;left:50%;bottom:max(12px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(440px,calc(100% - 24px));padding:14px;border:1px solid #a78447;border-radius:18px;background:#211e19;color:#f7f5ee;box-shadow:0 12px 35px #0008;font:500 13px/1.5 Poppins,system-ui,sans-serif}
@@ -795,7 +795,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }
   function activateManifest(version){
     if(!navigator.serviceWorker?.controller)return;
-    const manifest=byId('pwa-manifest'), href='./manifest.webmanifest';
+    const manifest=byId('pwa-manifest'), href='./manifest.webmanifest?identity=2';
     if(manifest.getAttribute('href')!==href||manifest.dataset.brandVersion!==version){const fresh=manifest.cloneNode();fresh.setAttribute('href',href);fresh.dataset.brandVersion=version||'';manifest.replaceWith(fresh);}
     if(version){
       const icon='./brand-192.png?brand='+version;
@@ -807,7 +807,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     if(revision!==brandRevision)return;
     if(!('serviceWorker' in navigator)||!('caches' in window)){
       // Do not advertise the placeholder manifest when a custom image exists.
-      if(!value.icon&&!value.logo)byId('pwa-manifest').href='./manifest.webmanifest';
+      if(!value.icon&&!value.logo)byId('pwa-manifest').href='./manifest.webmanifest?identity=2';
       return;
     }
     const base=brandBase, cache=await caches.open('skyops-brand-'+base.pathname);
@@ -832,7 +832,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     }
     if(revision!==brandRevision)return;
     const icons=images.map(({url,size})=>({src:url,sizes:size+'x'+size,type:'image/png',purpose:'any'}));
-    const m={id:base.href,start_url:base.href,scope:new URL('/',base).href,name:value.pwaName,short_name:value.pwaShort,description:value.tagline,display:'standalone',theme_color:value.bg,background_color:value.bg,icons};
+    const m={id:'/Crew-Room/',start_url:'/Crew-Room/',scope:'/Crew-Room/',name:value.pwaName,short_name:value.pwaShort,description:value.tagline,display:'standalone',theme_color:value.bg,background_color:value.bg,icons};
     await cache.put(new URL('manifest.webmanifest',base).href,new Response(JSON.stringify(m),{headers:{'Content-Type':'application/manifest+json','Cache-Control':'no-cache'}}));
     if(revision===brandRevision)activateManifest(version);
   }
