@@ -209,6 +209,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
             </div>
         </div>
         <div id="login-error" class="hidden bg-red-500/10 border border-red-500/30 text-red-300 text-sm p-3 rounded-lg"></div>
+        <button type="button" id="retry-saved-session" class="hidden w-full border border-amber-500/40 text-amber-200 rounded-xl p-3 font-semibold">Retry saved login</button>
         <button type="submit" class="w-full premium-gradient text-white font-bold py-3 rounded-xl transition smooth-button shadow-xl shadow-cyan-500/20 mt-2">Login</button>
        </form>
        <div class="mt-6 text-center">
@@ -663,7 +664,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 </dialog>
 <script type="module">
   import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-  import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail, deleteUser } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+  import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail, deleteUser, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
   import { getFirestore, doc, collection, onSnapshot, addDoc, setDoc, getDoc, getDocFromServer, getDocsFromServer, writeBatch, runTransaction, serverTimestamp, Timestamp, query, where, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
   import { firebaseConfig, defaultBrand } from "./config.js";
   import { mountSubscriptionPanel } from "./subscription-management.mjs?v=20261228-trial3";
@@ -741,7 +742,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     }
   });
 
-  let brand={...defaultBrand}, stagedLogo='', stagedIcon='', isSuper=false, stops=[], profileStop=null, registering=false, authGeneration=0, observedUid=null, explicitLogout=false, sessionChecking=false;
+  let brand={...defaultBrand}, stagedLogo='', stagedIcon='', isSuper=false, stops=[], profileStop=null, registering=false, authGeneration=0, observedUid=null, explicitLogout=false, sessionChecking=false, sessionRetryPending=false;
   // Only a server-confirmed branding document may update installed-app assets.
   // The previous startup write published the placeholder before Firebase responded.
   const brandBase=new URL('./',location.href);
@@ -877,6 +878,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
   function clearSession(){subscriptionGate.reset();if(byId('subscription-dialog').open)byId('subscription-dialog').close();if(byId('airport-master-dialog').open)byId('airport-master-dialog').close();delete byId('app').dataset.gaBootPreview;gaVisualPreview=false;byId('app').inert=false;if(byId('central-master-dialog').open)byId('central-master-dialog').close();byId('menu-grid').replaceChildren();byId('submenu-grid').replaceChildren();currentUser=null;isAdmin=false;isSuper=false;allMenus=[];allUsers=[];isDataInitialized=false;menuLoadError=false;++dataGeneration;stops.forEach(f=>f());stops=[];byId('empty-state').classList.add('hidden');}
   function loginScreen(message=''){
+     sessionRetryPending=false;byId('retry-saved-session').classList.add('hidden');
      gaClearPreview();clearSession();if(byId('settings-dialog').open)byId('settings-dialog').close();['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay'].forEach(id=>byId(id).classList.add('hidden'));byId('loading-screen').classList.add('hidden');byId('app').classList.add('hidden');byId('login-screen').classList.remove('hidden');
     byId('view-login').classList.remove('hidden');byId('view-register').classList.add('hidden');byId('view-forgot').classList.add('hidden');
     byId('login-error').textContent=message;byId('login-error').classList.toggle('hidden',!message);
@@ -1089,7 +1091,20 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     else if(!lastBrand()&&!confirmedBrand)applyBrand(defaultBrand,true);
   },dbError);
   onSnapshot(positionRef,snap=>{currentPositions=snap.exists()&&Array.isArray(snap.data().items)?snap.data().items.filter(p=>typeof p==='string'&&p!=='*'):DEFAULT_POSITIONS_LIST;populatePositionDropdowns();if(isAdmin)renderPositionsList();},dbError);
+  function showSavedSessionRetry(user,error){
+    if(!user||auth.currentUser?.uid!==user.uid)return;
+    loginScreen("Your sign-in is still saved. Account access could not be verified. Retry when connected.");
+    sessionRetryPending=true;byId('retry-saved-session').classList.remove('hidden');dbError(error);
+  }
+  function resumeSavedSession(){
+    if(!sessionRetryPending||sessionChecking||registering||explicitLogout||!auth.currentUser)return;
+    sessionRetryPending=false;void validateSession(auth.currentUser);
+  }
+  byId('retry-saved-session').onclick=resumeSavedSession;
+  window.addEventListener('online',resumeSavedSession);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)resumeSavedSession()});
   async function validateSession(user){
+    sessionRetryPending=false;byId('retry-saved-session').classList.add('hidden');
     const generation=++authGeneration, previousUid=observedUid;
     observedUid=user?.uid||null;
     if(profileStop){profileStop();profileStop=null;}
@@ -1126,8 +1141,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       };
        // The initial getDocFromServer result is already authoritative.
        if(snap.exists())acceptProfile(snap);
-       profileStop=onSnapshot(ref,{includeMetadataChanges:true},acceptProfile,err=>{if(!stillCurrent())return;sessionChecking=false;loginScreen('Account signed in, but profile access could not be verified ('+(err.code||'database error')+'). Try again.');dbError(err);});
-    }catch(e){if(!stillCurrent())return;sessionChecking=false;loginScreen('Account signed in, but profile verification failed ('+(e.code||'database error')+'). Try again.');dbError(e);}
+       profileStop=onSnapshot(ref,{includeMetadataChanges:true},acceptProfile,err=>{if(!stillCurrent())return;sessionChecking=false;showSavedSessionRetry(user,err);});
+    }catch(e){if(!stillCurrent())return;sessionChecking=false;showSavedSessionRetry(user,e);}
   }
   const subscriptionGate=createSubscriptionGate({db,doc,onSnapshot,onDetails:info=>{
     const visible=!!info.uid&&currentUser?.active===true&&currentUser.id===info.uid&&auth.currentUser?.uid===info.uid;
@@ -1234,7 +1249,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   };
   byId('login-form').onsubmit=async e=>{
     e.preventDefault();const btn=e.target.querySelector('button[type=submit]');btn.disabled=true;
-    try{const identifier=byId('login-user').value.trim().toLowerCase();const email=identifier==='superadmin'?superAdminLoginEmail:identifier;byId('login-error').classList.add('hidden');const result=await signInWithEmailAndPassword(auth,email,byId('login-pass').value);byId('login-pass').value='';if(!currentUser&&!sessionChecking&&auth.currentUser?.uid===result.user.uid)void validateSession(result.user);}
+    try{const identifier=byId('login-user').value.trim().toLowerCase();const email=identifier==='superadmin'?superAdminLoginEmail:identifier;byId('login-error').classList.add('hidden');try{await setPersistence(auth,browserLocalPersistence)}catch(e){console.warn('Persistent browser authentication unavailable; using supported Firebase persistence.',e.code)}const result=await signInWithEmailAndPassword(auth,email,byId('login-pass').value);byId('login-pass').value='';if(!currentUser&&!sessionChecking&&auth.currentUser?.uid===result.user.uid)void validateSession(result.user);}
     catch(err){message('login-error','Login failed. Check your email/username and password.');}finally{btn.disabled=false;}
   };
 
