@@ -11,7 +11,7 @@ export function mountSubscriptionPanel({db,auth,doc,getDocFromServer,runTransact
    $('subscription-start').textContent=license?.periodStart?format(toMillis(license.periodStart)):'—';
    $('subscription-expiry').textContent=license?format(toMillis(license.expiresAt)):'—';
    $('subscription-days').textContent=st.daysRemaining==null?'—':String(st.daysRemaining);
-   $('subscription-authority').textContent=manager?'Authorized SkyOps Master administrator.':'Only an authorized SkyOps Master administrator may apply or renew a plan.';
+   $('subscription-authority').textContent=manager?'Authorized Super Admin.':'Only Super Admin may apply or renew a plan.';
    $('subscription-save').disabled=!verified||!manager||busy;
    if(!verified){$('subscription-preview').textContent='Connect to verify the current subscription before making a change.';return}
    try{
@@ -19,14 +19,14 @@ export function mountSubscriptionPanel({db,auth,doc,getDocFromServer,runTransact
      $('subscription-preview').textContent='Selected plan: '+PLANS[next.plan].label+' · Expiry: '+format(next.expiresAt);
    }catch(e){$('subscription-preview').textContent=e.message;$('subscription-save').disabled=true}
  }
- async function refresh(){
+ async function refresh(keepMessage=false){
    verified=false;manager=false;license=null;status();
    try{
      const u=auth.currentUser;if(!u||!isSuper())throw new Error('Super Admin sign-in required.');
-     const [snap,token]=await Promise.all([getDocFromServer(ref),u.getIdTokenResult()]);
+     const snap=await getDocFromServer(ref);
      if(auth.currentUser?.uid!==u.uid||!isSuper())throw new Error('Session changed. Sign in again.');
-     license=snap.exists()?snap.data():null;verified=true;manager=token.claims.skyopsSubscriptionAdmin===true;
-     $('subscription-message').textContent='';
+     license=snap.exists()?snap.data():null;verified=true;manager=isSuper();
+     if(!keepMessage)$('subscription-message').textContent='';
    }catch(e){$('subscription-message').textContent='Unable to verify subscription. No changes made.';}
    status();
  }
@@ -47,6 +47,6 @@ export function mountSubscriptionPanel({db,auth,doc,getDocFromServer,runTransact
      });
      $('subscription-message').textContent='Subscription updated.';
    }catch(e){$('subscription-message').textContent='Subscription not updated: '+(e.code||e.message);}
-   finally{busy=false;await refresh()}
+   finally{busy=false;await refresh(true)}
  });
 }
