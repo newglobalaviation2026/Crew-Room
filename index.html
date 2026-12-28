@@ -466,6 +466,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
                 <select id="u-pos" class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-2 py-2 text-white focus:outline-none focus:border-cyan-500 transition text-sm"></select>
             </div>
         </div>
+<div id="u-license-wrap" class="hidden"><label for="u-license" class="text-slate-300 text-xs font-semibold block mb-1">No. License</label><input id="u-license" type="text" maxlength="80" autocomplete="off" class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-cyan-500 transition" placeholder="Enter license number"><p id="u-license-status" class="text-xs text-slate-400 mt-1" role="status"></p></div>
         <div class="pt-2"><button type="submit" id="btn-user-submit" class="w-full premium-gradient text-white font-semibold py-2.5 rounded-xl transition smooth-button shadow-lg shadow-cyan-500/20 flex justify-center items-center gap-2"><i data-lucide="user-plus" class="w-4 h-4"></i> Add User</button></div>
         <div id="u-form-msg" class="hidden text-center text-xs py-2 px-3 rounded-lg mt-1"></div>
        </form>
@@ -518,7 +519,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
             <select id="eu-pos" class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-2 py-2 text-white focus:outline-none focus:border-cyan-500 transition text-sm"></select>
         </div>
       </div>
-      <label class="master-label">Account Status<select id="eu-active" class="master-input"><option value="true">Approved / Active</option><option value="false">Disabled</option></select></label><div class="pt-2 shrink-0">
+      <div id="eu-license-wrap" class="hidden"><label for="eu-license" class="text-slate-300 text-xs font-semibold block mb-1">No. License</label><input id="eu-license" type="text" maxlength="80" autocomplete="off" class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-4 py-2 text-white focus:outline-none focus:border-cyan-500 transition" placeholder="Enter license number"><p id="eu-license-status" class="text-xs text-slate-400 mt-1" role="status"></p></div>
+       <label class="master-label">Account Status<select id="eu-active" class="master-input"><option value="true">Approved / Active</option><option value="false">Disabled</option></select></label><div class="pt-2 shrink-0">
         <button type="submit" id="btn-eu-submit" class="w-full premium-gradient text-white font-semibold py-2.5 rounded-xl transition smooth-button">Update</button>
       </div>
       <div id="eu-form-msg" class="hidden text-center text-xs py-2 px-3 rounded-lg mt-1 shrink-0"></div>
@@ -1419,7 +1421,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   document.getElementById('btn-users').onclick = () => {
     history.pushState({ view: 'modal_users' }, '');
     document.getElementById('users-modal').classList.remove('hidden');
-    directoryFilter='active';byId('directory-msg').textContent='';renderUsersList();
+    directoryFilter='active';byId('directory-msg').textContent='';crewLicenseVisibility('u');renderUsersList();
   };
 
   document.getElementById('users-modal-close').onclick = () => history.back();
@@ -1467,15 +1469,29 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
   byId('users-list').onclick=e=>{const b=e.target.closest('[data-user-action]');if(!b)return;if(b.dataset.userAction==='edit')window.openEditUser(b.dataset.userId);else window.deleteUserRecord(b.dataset.userId);};
   function canManage(p){return isAdmin&&currentUser&&p&&p.role!=='superadmin'&&p.id!==currentUser.id&&(isSuper||p.role==='user');}
-  window.openEditUser=id=>{
+  // GA_MANAGE_UID_LICENSE_V1
+   function crewLicenseRank(rank){return ['CAPTAIN','FIRST OFFICER','ENGINEER','HLO','FOO','HLO/FOO','FOO/HLO'].includes(String(rank||'').trim().toUpperCase().replace(/\s*\/\s*/g,'/'));}
+   function crewLicenseVisibility(prefix){const show=crewLicenseRank(byId(prefix+'-rank').value);byId(prefix+'-license-wrap').classList.toggle('hidden',!show);byId(prefix+'-license').disabled=!show||(prefix==='eu'&&!editLicenseState?.ready);}
+   function crewLicenseProjection(p,license,actor){return {name:p.name,rank:p.rank,position:p.position,active:p.active===true,licenseNo:license,updatedBy:actor,updatedAt:serverTimestamp()};}
+   const crewLicenseRef=uid=>doc(db,'skyopsCrewOperational',uid);
+   let editLicenseState=null;
+   byId('u-rank').addEventListener('change',()=>crewLicenseVisibility('u'));
+   byId('eu-rank').addEventListener('change',()=>crewLicenseVisibility('eu'));
+   crewLicenseVisibility('u');crewLicenseVisibility('eu');
+   window.openEditUser=async id=>{
     const p=allUsers.find(u=>u.id===id);
     if(!canManage(p)){alert('This account must be managed by its authorized administrator.');return;}
     userBeingEdited=id;
-    ['name','email','rank','role','rule'].forEach(k=>byId('eu-'+k).value=p[k]||'-');
+    const rankSelect=byId('eu-rank');if(p.rank&&!Array.from(rankSelect.options).some(o=>o.value===p.rank))rankSelect.add(new Option(p.rank,p.rank));
+     ['name','email','rank','role','rule'].forEach(k=>byId('eu-'+k).value=p[k]||'-');
     byId('eu-pos').value=currentPositions.includes(p.position)?p.position:(currentPositions.includes(p.requestedPosition)?p.requestedPosition:currentPositions[0]);
     byId('eu-active').value=String(p.active===true);byId('eu-active').options[1].textContent=directoryStatus(p)==='Pending'?'Keep pending':'Disabled';
     byId('eu-role').disabled=!isSuper;
-    history.pushState({view:'modal_edit_user'},'');byId('edit-user-modal').classList.remove('hidden');
+    const state={uid:id,actor:auth.currentUser?.uid,ready:false,license:''};editLicenseState=state;
+     byId('eu-form-msg').classList.add('hidden');byId('eu-license').value='';byId('eu-license-status').textContent='Loading saved license…';byId('btn-eu-submit').disabled=true;crewLicenseVisibility('eu');
+     history.pushState({view:'modal_edit_user'},'');byId('edit-user-modal').classList.remove('hidden');
+     try{const snap=await getDocFromServer(crewLicenseRef(id));if(editLicenseState!==state||userBeingEdited!==id||auth.currentUser?.uid!==state.actor||!canManage(p))return;state.license=snap.exists()?String(snap.data().licenseNo||''):'';state.ready=true;byId('eu-license').value=state.license;byId('eu-license-status').textContent='Shared with operational applications.';byId('btn-eu-submit').disabled=false;crewLicenseVisibility('eu');}
+     catch(err){if(editLicenseState===state){byId('eu-license-status').textContent='Unable to load license.';message('eu-form-msg','Could not verify saved license. Close Edit User and retry.');}}
   };
   window.deleteUserRecord=id=>{
     const p=allUsers.find(u=>u.id===id);if(!canManage(p))return;
@@ -1491,18 +1507,25 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   byId('user-form').onsubmit=async e=>{
     e.preventDefault();const btn=byId('btn-user-submit');btn.disabled=true;
     const role=byId('u-role').value;if(!isAdmin||(!isSuper&&role==='admin')){message('u-form-msg','Only Super Admin may create administrators.');btn.disabled=false;return;}
-    const secondary=initializeApp(firebaseConfig,'provision-'+Date.now());const sa=getAuth(secondary);let created;
+    const actor=auth.currentUser?.uid,profile={name:byId('u-name').value.trim(),email:byId('u-email').value.trim().toLowerCase(),rank:byId('u-rank').value,position:byId('u-pos').value,rule:byId('u-rule').value,role,active:true};const license=crewLicenseRank(profile.rank)?byId('u-license').value.trim():'';const password=byId('u-pass').value;
+     if(license.length>80){message('u-form-msg','License must be 80 characters or fewer.');btn.disabled=false;return;}
+     const secondary=initializeApp(firebaseConfig,'provision-'+Date.now());const sa=getAuth(secondary);let created;
     try{
-      const email=byId('u-email').value.trim().toLowerCase();
-      created=(await createUserWithEmailAndPassword(sa,email,byId('u-pass').value)).user;
-      await setDoc(doc(usersRef,created.uid),{name:byId('u-name').value.trim(),email,rank:byId('u-rank').value,position:byId('u-pos').value,rule:byId('u-rule').value,role,active:true});
-      byId('user-form').reset();message('u-form-msg','User created successfully.',true);
+      created=(await createUserWithEmailAndPassword(sa,profile.email,password)).user;
+       if(!actor||auth.currentUser?.uid!==actor||!isAdmin||(!isSuper&&role==='admin'))throw Error('Session changed');
+       const batch=writeBatch(db);batch.set(doc(usersRef,created.uid),profile);if(crewLicenseRank(profile.rank))batch.set(crewLicenseRef(created.uid),crewLicenseProjection(profile,license,actor));await batch.commit();
+       byId('user-form').reset();crewLicenseVisibility('u');message('u-form-msg','User created successfully.',true);
     }catch(err){if(created)await deleteUser(created).catch(()=>{});message('u-form-msg',err.code||'Failed to create user');}finally{await signOut(sa).catch(()=>{});await deleteApp(secondary);btn.disabled=false;}
   };
   byId('edit-user-form').onsubmit=async e=>{
     e.preventDefault();const p=allUsers.find(u=>u.id===userBeingEdited);if(!canManage(p))return;
     const btn=byId('btn-eu-submit');btn.disabled=true;
-    try{await updateDoc(doc(usersRef,p.id),{name:byId('eu-name').value.trim(),rank:byId('eu-rank').value,role:isSuper?byId('eu-role').value:'user',rule:byId('eu-rule').value,position:directoryStatus(p)==='Pending'&&byId('eu-active').value!=='true'?'Pending':byId('eu-pos').value,active:byId('eu-active').value==='true'});history.back();}catch(err){message('eu-form-msg',err.code||'Update failed');}finally{btn.disabled=false;}
+    const state=editLicenseState,actor=auth.currentUser?.uid;
+     if(!state?.ready||state.uid!==p.id||state.actor!==actor){message('eu-form-msg','Saved license is not verified. Close and retry.');btn.disabled=false;return;}
+     const changes={name:byId('eu-name').value.trim(),rank:byId('eu-rank').value,role:isSuper?byId('eu-role').value:'user',rule:byId('eu-rule').value,position:directoryStatus(p)==='Pending'&&byId('eu-active').value!=='true'?'Pending':byId('eu-pos').value,active:byId('eu-active').value==='true'};
+     const eligible=crewLicenseRank(changes.rank),license=eligible?byId('eu-license').value.trim():state.license;
+     if(license.length>80){message('eu-form-msg','License must be 80 characters or fewer.');btn.disabled=false;return;}
+     try{await runTransaction(db,async tx=>{const ref=doc(usersRef,p.id),master=crewLicenseRef(p.id);const [source,old]=await Promise.all([tx.get(ref),tx.get(master)]);if(!source.exists()||!actor||auth.currentUser?.uid!==actor||!canManage({...source.data(),id:p.id})||editLicenseState!==state)throw Error('Session changed');const current=old.exists()?String(old.data().licenseNo||''):'';if(eligible&&current!==state.license)throw Error('License changed elsewhere; reopen Edit User.');tx.update(ref,changes);if(eligible||old.exists())tx.set(master,crewLicenseProjection({...source.data(),...changes},eligible?license:current,actor));});if(editLicenseState===state&&!byId('edit-user-modal').classList.contains('hidden'))history.back();}catch(err){message('eu-form-msg',err.code||err.message||'Update failed');}finally{if(editLicenseState===state)btn.disabled=false;}
   };
   const imageState={logo:{token:0,busy:false,error:false},icon:{token:0,busy:false,error:false}};
   let savingSettings=false;
