@@ -1,11 +1,19 @@
-import {PLANS,previewPlan,statusOf,formatDate,toMillis,replacementWarning} from './subscription-core.mjs?v=20261228-trial3';
+import {PLANS,previewPlan,statusOf,formatDate,toMillis,replacementWarning,nextJakartaMidnight} from './subscription-core.mjs?v=20261229-wib-countdown-v1';
 export function mountSubscriptionPanel({db,auth,doc,getDocFromServer,runTransaction,serverTimestamp,Timestamp,isSuper}){
  const $=id=>document.getElementById(id);
  const modal=$('subscription-dialog'),button=$('btn-subscription'),ref=doc(db,'skyopsSubscription','license');
- let license=null,verified=false,manager=false,busy=false;
+ let license=null,verified=false,manager=false,busy=false,dayTimer=null;
+ function stopDayTimer(){if(dayTimer!==null){clearTimeout(dayTimer);dayTimer=null;}}
+ function scheduleDayUpdate(now){
+   stopDayTimer();if(!modal.open||!verified)return;
+   const expiry=toMillis(license?.expiresAt);
+   const delay=Math.min(nextJakartaMidnight(now)-now,expiry!==null&&expiry>now?expiry-now:Infinity);
+   dayTimer=setTimeout(status,Math.max(1,delay));
+ }
  const format=v=>v===null?'No expiry':formatDate(v);
  function status(){
    const now=Date.now(),st=verified?statusOf(license,now):{state:'unverified'};
+   scheduleDayUpdate(now);
    $('subscription-status').textContent=({unverified:'Not verified',unconfigured:'Not configured',invalid:'Invalid licence',active:'Valid',expiring:'Warning · Expiring soon',expired:'Expired',lifetime:'Valid · Lifetime'})[st.state]||'Not verified';
    $('subscription-plan').textContent=PLANS[license?.plan]?.label||'—';
    $('subscription-start').textContent=license?.periodStart?format(toMillis(license.periodStart)):'—';
@@ -32,6 +40,9 @@ export function mountSubscriptionPanel({db,auth,doc,getDocFromServer,runTransact
  }
  button.addEventListener('click',()=>{if(!isSuper())return;modal.showModal();void refresh()});
  $('subscription-close').addEventListener('click',()=>modal.close());
+ modal.addEventListener('close',stopDayTimer);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&modal.open)status();});
+ window.addEventListener('pageshow',()=>{if(modal.open)status();});
  $('subscription-choice').addEventListener('change',status);
  $('subscription-save').addEventListener('click',async()=>{
    if(busy||!verified||!manager||!isSuper()||!auth.currentUser)return;
