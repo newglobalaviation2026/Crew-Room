@@ -633,7 +633,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    <div class="flex justify-between"><span>Days remaining</span><strong id="subscription-days">—</strong></div>
   </div>
   <label for="subscription-choice" class="block font-semibold text-sm">Subscription period</label>
-  <select id="subscription-choice" class="w-full rounded-lg bg-slate-800 border border-slate-600 p-3 text-white"><option value="12_months">12 Months</option><option value="24_months">24 Months</option><option value="lifetime">Lifetime</option></select>
+  <select id="subscription-choice" class="w-full rounded-lg bg-slate-800 border border-slate-600 p-3 text-white"><option value="12_months">12 Months</option><option value="24_months">24 Months</option><option value="lifetime">Lifetime</option><optgroup label="Demo trial"><option value="trial_7">Trial · 7 Days</option><option value="trial_14">Trial · 14 Days</option><option value="trial_30">Trial · 30 Days</option></optgroup></select>
   <p id="subscription-preview" class="text-sm text-amber-200"></p>
   <p id="subscription-authority" class="text-xs text-slate-300"></p>
   <button id="subscription-save" type="button" disabled class="w-full rounded-xl bg-amber-400 text-slate-950 font-bold p-3 disabled:opacity-40">Apply subscription</button>
