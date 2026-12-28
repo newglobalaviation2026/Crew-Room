@@ -2,6 +2,19 @@
 <html class="h-full">
 <head>
 <style>#app:not([data-ga-subscription="active"]) #admin-controls button:not(#btn-subscription){display:none!important} #app[data-ga-subscription="checking"] #menu-grid{pointer-events:none} #app[data-ga-subscription="expired"] #menu-grid,#app[data-ga-subscription="unconfigured"] #menu-grid,#app[data-ga-subscription="unverified"] #menu-grid,#app:not([data-ga-subscription="active"]) #empty-state,#app[data-ga-subscription="expired"] #connection-status,#app[data-ga-subscription="unconfigured"] #connection-status,#app[data-ga-subscription="unverified"] #connection-status{display:none!important}</style>
+<style>
+#subscription-header{margin-top:10px;padding:7px 11px;border-radius:10px;border:1px solid #b6995538;background:#b699550e;color:#e7d7b2;font-size:11px;line-height:1.35}
+#subscription-header .sub-header-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px}
+#subscription-header .sub-header-info{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;min-width:0}
+#subscription-header .sub-header-plan{font-weight:650;color:inherit}
+#subscription-header .sub-header-remaining{font-weight:500;color:#d4d4d8}
+#subscription-header-badge{border:1px solid currentColor;border-radius:999px;padding:3px 8px;line-height:1.1;letter-spacing:.045em;font-weight:750;font-size:10px;white-space:nowrap}
+#subscription-header-badge[data-tone="valid"]{color:#86efac;background:#16653422}
+#subscription-header-badge[data-tone="warning"]{color:#fcd34d;background:#92400e30}
+#subscription-header-badge[data-tone="expired"]{color:#fca5a5;background:#991b1b30}
+#subscription-header-badge[data-tone="neutral"]{color:#cbd5e1;background:#47556922}
+@media(min-width:640px){#subscription-header{font-size:12px}}
+</style>
 <!-- GA_FRESH_OPEN_V1: network-fresh top-level entry, preserving all app/session parameters. -->
 <script>
 (function(){
@@ -293,6 +306,12 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
           <button id="btn-install" type="button" hidden aria-label="Install E-Crew" class="hidden bg-slate-700 text-white px-3 py-2 rounded-xl shrink-0" title="Install application"><i data-lucide="download" class="w-4 h-4"></i></button>
          <button id="btn-logout" class="flex items-center gap-2 bg-slate-800/50 hover:bg-slate-700/50 text-slate-300 font-medium px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl transition border border-slate-700/30 smooth-button shrink-0" title="Logout"> <i data-lucide="log-out" class="w-4 h-4"></i> <span class="hidden md:inline">Logout</span> </button>
      </div>
+    </div>
+    <div id="subscription-header" class="hidden max-w-7xl mx-auto" role="status" aria-live="polite">
+      <div class="sub-header-row">
+        <div class="sub-header-info"><span class="sub-header-plan" id="subscription-header-plan">Subscription</span><span aria-hidden="true">·</span><span class="sub-header-remaining" id="subscription-header-remaining">Verifying status</span></div>
+        <span id="subscription-header-badge" data-tone="neutral">CHECKING</span>
+      </div>
     </div>
    </header>
    
@@ -649,6 +668,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   import { firebaseConfig, defaultBrand } from "./config.js";
   import { mountSubscriptionPanel } from "./subscription-management.mjs";
   import { createSubscriptionGate } from "./subscription-access.mjs";
+  import { subscriptionHeaderStatus } from "./subscription-core.mjs";
   // Shared portal session. Integrated apps use this exact name and the same Firebase API key.
   const app = initializeApp(firebaseConfig,"skyops-crew-sso");
   const db = getFirestore(app);
@@ -1109,7 +1129,15 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
        profileStop=onSnapshot(ref,{includeMetadataChanges:true},acceptProfile,err=>{if(!stillCurrent())return;sessionChecking=false;loginScreen('Account signed in, but profile access could not be verified ('+(err.code||'database error')+'). Try again.');dbError(err);});
     }catch(e){if(!stillCurrent())return;sessionChecking=false;loginScreen('Account signed in, but profile verification failed ('+(e.code||'database error')+'). Try again.');dbError(e);}
   }
-  const subscriptionGate=createSubscriptionGate({db,doc,onSnapshot,onChange:state=>{
+  const subscriptionGate=createSubscriptionGate({db,doc,onSnapshot,onDetails:info=>{
+    const bar=byId('subscription-header');bar.classList.toggle('hidden',!isSuper||!info.uid);
+    if(!isSuper||!info.uid)return;
+    const v=subscriptionHeaderStatus(info.license,info.now,info.verified);
+    if(info.state==='unverified'){v.label='WARNING';v.tone='warning';v.remaining='Unable to verify status';}
+    byId('subscription-header-plan').textContent=v.plan==='Subscription'?v.plan:'Subscription · '+v.plan;
+    byId('subscription-header-remaining').textContent=v.remaining;
+    const badge=byId('subscription-header-badge');badge.textContent=v.label;badge.dataset.tone=v.tone;
+  },onChange:state=>{
     const app=byId('app');app.dataset.gaSubscription=state;
     const block=byId('subscription-lock'),blocked=!['active','checking'].includes(state);
     block.hidden=!blocked;
