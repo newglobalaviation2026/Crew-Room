@@ -1,0 +1,18 @@
+{
+  "collection": "skyopsCrewMenus",
+  "documentId": "aNpxa5n0N7vcmgVqRZAu",
+  "id": "my7wlgzpou0a",
+  "name": "COMPONENT STATUS",
+  "parent_id": "mxjw1pohm1zn",
+  "expectedCurrentUrl": "https://newglobalaviation2026.github.io/DAILY-MAINTENANCE-REPORT/",
+  "targetUrl": "https://newglobalaviation2026.github.io/Crew-Room/component-control/",
+  "activateOnlyAfter": [
+    "Firebase rules published and verified",
+    "Engineer and viewer live access tests passed",
+    "GitHub Pages release verified"
+  ],
+  "updateFields": [
+    "url"
+  ],
+  "preserveOtherFields": true
+}
