@@ -670,18 +670,17 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <script type="module">
   import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
   import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail, deleteUser, setPersistence, browserLocalPersistence, indexedDBLocalPersistence } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-  import { getFirestore, initializeFirestore, doc, collection, onSnapshot, addDoc, setDoc, getDoc, getDocFromServer, getDocsFromServer, writeBatch, runTransaction, serverTimestamp, Timestamp, query, where, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+  import { getFirestore, doc, collection, onSnapshot, addDoc, setDoc, getDoc, getDocFromServer, getDocsFromServer, writeBatch, runTransaction, serverTimestamp, Timestamp, query, where, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
   import { firebaseConfig, defaultBrand } from "./config.js";
   import { mountSubscriptionPanel } from "./subscription-management.mjs?v=20261228-trial3";
   import { createSubscriptionGate } from "./subscription-access.mjs";
   import { subscriptionHeaderStatus } from "./subscription-core.mjs?v=20261228-trial3";
   // Shared portal session. Integrated apps use this exact name and the same Firebase API key.
   const app = initializeApp(firebaseConfig,"skyops-crew-sso");
-  // In an installed mobile web app a buffered WebChannel can stall account verification.
-  // Keep the same identity/project and Rules, but use finite long-polling responses there.
+  // Installed PWA and browser use identical Firebase client settings. Keep the same auth identity.
   const installedMobile= /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) &&
     (window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||window.matchMedia('(display-mode: fullscreen)').matches);
-  const db = installedMobile ? initializeFirestore(app,{experimentalForceLongPolling:true,experimentalAutoDetectLongPolling:false}) : getFirestore(app);
+  const db = getFirestore(app);
   const auth = getAuth(app);
   // Reserved, project-specific Firebase Authentication identifier for the bootstrap administrator.
   const superAdminLoginEmail = "superadmin@crew-room."+firebaseConfig.projectId+".invalid";
@@ -690,6 +689,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   const brandRef = doc(db,"skyopsCrewSettings","branding");
   const positionRef = doc(db,"skyopsCrewSettings","positions");
   const byId = id => document.getElementById(id);
+  // Icons are decorative; a blocked/slow CDN must never block a verified login.
+  function gaRenderIcons(){
+    try{if(typeof globalThis.lucide?.createIcons==='function'){globalThis.lucide.createIcons();return;}}catch(e){console.warn('Crew Room icon rendering unavailable',e?.name);}
+    const symbols={'arrow-left':'←','eye':'◉','eye-off':'⊘','settings':'⚙','download':'↓','layout-grid':'▦','x':'×','plus':'+','log-out':'↪','folder':'▣','file':'▤','edit':'✎','trash-2':'×','check':'✓','copy':'▢','lock':'🔒','alert-triangle':'⚠','help-circle':'?','users':'♟','users-2':'♟','book-open':'▤','calendar':'▦','shield-check':'✓','map-pin':'⌖','user-plus':'+'};
+    try{document.querySelectorAll('i[data-lucide]').forEach(el=>{const name=el.getAttribute('data-lucide');el.textContent=symbols[name]||'•';el.setAttribute('aria-hidden','true');});}catch(e){console.warn('Crew Room icon fallback unavailable',e?.name);}
+  }
+
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const httpUrl = v => { try { const u = new URL(v); return ['https:','http:'].includes(u.protocol) ? u.href : ''; } catch { return ''; } };
   const gaFreshAppUrl=v=>{const safe=httpUrl(v);if(!safe)return safe;try{const u=new URL(safe);const apps=["hr-cv-personel","passenger-manifest","global-attendance-apps","leaves-global-aviation","flight-monitoring","weather-report","document-return","crew-room","crew-sign-on","flight-release","cabin-service-report-duty","crew-document","flight-following","company-document","daily-maintenance-report","consecutive-pilot","cabin-inventory","crew-mandatory"];if(u.origin==='https://newglobalaviation2026.github.io'&&apps.includes(u.pathname.split('/')[1].toLowerCase()))u.searchParams.set('_ga_fresh',Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));return u.href}catch{return safe}};
@@ -1114,10 +1120,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     byId('saved-connection-detail').classList.toggle('hidden',!detail);
     byId('saved-connection-actions').classList.toggle('hidden',!actions);
   }
-  function showSavedSessionRetry(user,error){
+  function showSavedSessionRetry(user,error,stage='profile'){
     if(!user||auth.currentUser?.uid!==user.uid)return;
     cancelProfileWatchdog();cancelSavedRetry();
-    const code=String(error?.code||'unknown').split('/').pop();
+    const code=String(error?.code||error?.name||'unknown').split('/').pop();
     const accessError=['permission-denied','unauthenticated','user-token-expired','invalid-user-token'].includes(code);
     savedRetryRefresh=accessError;
     // Saved authentication is not a verified role. Keep the portal inaccessible
@@ -1127,8 +1133,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     const delays=[1200,3500,8000];
     const willRetry=savedRetryCount<(accessError?1:delays.length);
     showSavedConnection(willRetry?'Reconnecting to Crew Room…':'Unable to verify account access',
-      'Your sign-in is saved. '+(willRetry?'Checking the server automatically.':'Retry the connection or sign out if you need another account.')+' (Code: '+code.replace(/[^a-z0-9-]/gi,'').slice(0,60)+')',true);
-    console.warn('Crew Room profile verification:',code);
+      'Your sign-in is saved. '+(stage==='dashboard'?'Dashboard could not finish opening. ':stage==='subscription'?'Subscription verification could not start. ':'')+(willRetry?'Checking the server automatically.':'Retry the connection or sign out if you need another account.')+' ('+stage+' / '+code.replace(/[^a-z0-9-]/gi,'').slice(0,60)+')',true);
+    console.warn('Crew Room session verification:',stage,code,error);
     if(willRetry){
       const uid=user.uid,generation=authGeneration,delay=delays[savedRetryCount++];
       savedRetryTimer=setTimeout(()=>{savedRetryTimer=null;if(auth.currentUser?.uid===uid&&authGeneration===generation)void resumeSavedSession();},delay);
@@ -1171,7 +1177,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     if(!installedMobile)gaShowPreview(user);
      const stillCurrent=()=>generation===authGeneration&&auth.currentUser?.uid===user.uid;
     const ref=doc(usersRef,user.uid);
-    let creatingPending=false,sawServerProfile=false;
+    let creatingPending=false,sawServerProfile=false,stage='profile';
     try{
       // One live server subscription, not a one-shot read followed by a second stream.
       // Cached/missing local results are ignored; a temporarily offline SDK can reconnect.
@@ -1180,6 +1186,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         showSavedConnection('Waiting for server confirmation…','Your sign-in is saved. No password is required. The connection will resume automatically.',true);
       },12000);
       const acceptProfile=async snap=>{
+        stage='profile';
         if(!stillCurrent()||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
         if(!snap.exists()){
           if(sawServerProfile){sessionChecking=false;cancelProfileWatchdog();loginScreen('Crew Room access is disabled. Contact your administrator.');return;}
@@ -1191,15 +1198,16 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
           }catch(e){if(stillCurrent())showSavedSessionRetry(user,e);}
           return;
         }
-        sawServerProfile=true;sessionChecking=false;sessionRetryPending=false;savedRetryCount=0;savedRetryRefresh=false;cancelSavedRetry();cancelProfileWatchdog();resetSavedConnectionUI();
+        sawServerProfile=true;sessionChecking=false;sessionRetryPending=false;cancelSavedRetry();cancelProfileWatchdog();resetSavedConnectionUI();
         const p=snap.data();
         if(!p||p.active!==true){loginScreen(p?.position==='Pending'?'Account pending administrator approval.':'Crew Room access is disabled. Contact your administrator.');return;}
         const changed=!currentUser||currentUser.role!==p.role||currentUser.position!==p.position;
         if(changed){if(byId('airport-master-dialog').open)byId('airport-master-dialog').close();if(byId('central-master-dialog').open)byId('central-master-dialog').close();if(byId('settings-dialog').open)byId('settings-dialog').close();['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay'].forEach(id=>byId(id).classList.add('hidden'));}
         currentUser=profileRecord(p,user.uid);isSuper=p.role==='superadmin';isAdmin=isSuper||p.role==='admin';
-        if(changed){++dataGeneration;stops.forEach(f=>f());stops=[];allMenus=[];allUsers=[];isDataInitialized=false;menuLoadError=false;history.replaceState({view:'dashboard'},'');showAppDashboard();subscriptionGate.start(user.uid);if(subscriptionGate.isActive()&&!stops.length)startData();}else{byId('dash-welcome').textContent=isAdmin?`🔐 ${isSuper?'Super Admin':'Admin'} Panel - Welcome, ${p.name}`:`✈️ Welcome, ${p.rank&&p.rank!=='-'?p.rank+' ':''}${p.name}!`;}
+        if(changed){++dataGeneration;stops.forEach(f=>f());stops=[];allMenus=[];allUsers=[];isDataInitialized=false;menuLoadError=false;try{history.replaceState({view:'dashboard'},'');}catch(e){console.warn('Crew Room navigation state unavailable',e?.name);}stage='dashboard';showAppDashboard();stage='subscription';subscriptionGate.start(user.uid);if(subscriptionGate.isActive()&&!stops.length)startData();}else{byId('dash-welcome').textContent=isAdmin?`🔐 ${isSuper?'Super Admin':'Admin'} Panel - Welcome, ${p.name}`:`✈️ Welcome, ${p.rank&&p.rank!=='-'?p.rank+' ':''}${p.name}!`;}
+        savedRetryCount=0;savedRetryRefresh=false;
       };
-       profileStop=onSnapshot(ref,{includeMetadataChanges:true},snap=>acceptProfile(snap).catch(err=>{if(stillCurrent())showSavedSessionRetry(user,err)}),err=>{if(!stillCurrent())return;showSavedSessionRetry(user,err);});
+       profileStop=onSnapshot(ref,{includeMetadataChanges:true},snap=>acceptProfile(snap).catch(err=>{if(stillCurrent())showSavedSessionRetry(user,err,stage)}),err=>{if(!stillCurrent())return;showSavedSessionRetry(user,err);});
     }catch(e){if(!stillCurrent())return;sessionChecking=false;showSavedSessionRetry(user,e);}
   }
   const subscriptionGate=createSubscriptionGate({db,doc,onSnapshot,onDetails:info=>{
@@ -1284,7 +1292,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       } else {
           passInput.type = 'password'; eyeIcon.setAttribute('data-lucide', 'eye');
       }
-      lucide.createIcons();
+      gaRenderIcons();
   };
 
   // Auth Forms
@@ -1335,7 +1343,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       byId('btn-subscription').classList.toggle('hidden',!isSuper);
 
       renderMenus();
-      lucide.createIcons();
+      gaRenderIcons();
   }
 
   document.getElementById('btn-cancel-exit').onclick = () => document.getElementById('exit-modal').classList.add('hidden');
@@ -1379,7 +1387,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
               <button type="button" onclick="window.deletePosition('${idx}')" class="text-slate-500 hover:text-red-400 p-1.5 rounded-lg hover:bg-red-500/10 transition opacity-0 group-hover:opacity-100"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
           </div>
       `).join('');
-      lucide.createIcons();
+      gaRenderIcons();
   }
   
   document.getElementById('position-form').onsubmit = async (e) => {
@@ -1441,7 +1449,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     }
     if (visible.length === 0) {
       list.innerHTML = '<div class="text-center py-10 text-slate-500 text-sm flex flex-col items-center"><i data-lucide="users-2" class="w-10 h-10 mb-2 opacity-30"></i>No users in this list.</div>';
-      lucide.createIcons(); return;
+      gaRenderIcons(); return;
     }
     
     list.innerHTML = visible.map(u => `
@@ -1457,7 +1465,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         </div>`:`<p class="text-xs text-slate-400 flex items-center gap-1"><i data-lucide="lock" class="w-3.5 h-3.5"></i>${u.role==='superadmin'||u.id===currentUser?.id?'Protected account':'Super Admin only'}</p>`}
       </div>
     `).join('');
-    lucide.createIcons();
+    gaRenderIcons();
   }
 
   byId('users-list').onclick=e=>{const b=e.target.closest('[data-user-action]');if(!b)return;if(b.dataset.userAction==='edit')window.openEditUser(b.dataset.userId);else window.deleteUserRecord(b.dataset.userId);};
@@ -1716,7 +1724,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       if (!existingIds.has(el.dataset.id)) el.remove();
     });
 
-    lucide.createIcons();
+    gaRenderIcons();
   }
 
   function openSubmenu(parent, fromPopState = false) {
@@ -1777,7 +1785,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     });
     
     overlay.classList.remove('hidden');
-    lucide.createIcons();
+    gaRenderIcons();
   }
 
   document.getElementById('submenu-close').onclick = () => showDashboard();
@@ -1901,7 +1909,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         showFormMsg('Failed to save. Try again.', true);
       }
       menuSaving=false;byId('f-image').disabled=false;byId('remove-menu-image').disabled=false;btn.disabled = false; btn.innerHTML = '<i data-lucide="check" class="w-4 h-4"></i> Save';
-      lucide.createIcons();
+      gaRenderIcons();
   };
 
   document.getElementById('btn-duplicate').onclick = async () => {
@@ -1919,7 +1927,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     const result = await window.dataSdk.create(newRecord);
     if (result.isOk) { history.back(); } else { showFormMsg('Failed to duplicate.', true); }
     btn.disabled = false; btn.innerHTML = '<i data-lucide="copy" class="w-4 h-4"></i>';
-    lucide.createIcons();
+    gaRenderIcons();
   };
 
   document.getElementById('btn-delete').onclick = async () => {
@@ -1934,7 +1942,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         const result = await window.dataSdk.delete(editingItem);
         if (result.isOk) { history.back(); } else { showFormMsg('Failed to delete.', true); }
         btn.disabled = false; btn.innerHTML = '<i data-lucide="trash-2" class="w-4 h-4"></i>';
-        lucide.createIcons();
+        gaRenderIcons();
     });
   };
 
@@ -1945,7 +1953,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     el.classList.remove('hidden');
   }
 
-  lucide.createIcons();
+  gaRenderIcons();
   
 // GA_LIVE_RELEASE_V1: reload only from this application's verified safe state.
 window.gaReleaseSafeToReload=(visible)=>{try{return !!(!!currentUser&&currentView==='dashboard'&&isDataInitialized&&!gaVisualPreview&&!gaReturning&&!sessionChecking&&!registering&&!menuSaving&&!menuImageBusy&&!savingSettings&&!Object.values(imageState).some(x=>x.busy)&&visible('app')&&['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay','settings-dialog','central-master-dialog'].every(x=>!visible(x)))}catch(_){return false}};
