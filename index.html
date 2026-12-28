@@ -1,6 +1,7 @@
 <!doctype html>
 <html class="h-full">
 <head>
+<style>#app:not([data-ga-subscription="active"]) #admin-controls button:not(#btn-subscription){display:none!important} #app[data-ga-subscription="checking"] #menu-grid{pointer-events:none} #app[data-ga-subscription="expired"] #menu-grid,#app[data-ga-subscription="unconfigured"] #menu-grid,#app[data-ga-subscription="unverified"] #menu-grid,#app:not([data-ga-subscription="active"]) #empty-state,#app[data-ga-subscription="expired"] #connection-status,#app[data-ga-subscription="unconfigured"] #connection-status,#app[data-ga-subscription="unverified"] #connection-status{display:none!important}</style>
 <!-- GA_FRESH_OPEN_V1: network-fresh top-level entry, preserving all app/session parameters. -->
 <script>
 (function(){
@@ -266,7 +267,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    </div>
   </div>
   
-  <div id="app" class="hidden h-full w-full overflow-auto">
+  <div id="app" data-ga-subscription="checking" class="hidden h-full w-full overflow-auto">
    <header class="bg-slate-900/60 backdrop-blur-xl border-b border-slate-700/40 px-4 sm:px-6 py-4 sticky top-0 z-30">
     <div class="max-w-7xl mx-auto flex items-center justify-between w-full">
      <div class="flex items-center gap-3 sm:gap-4 flex-1">
@@ -296,7 +297,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    </header>
    
    <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
-    <div id="connection-status" class="hidden text-xs text-slate-400 mb-5" role="status"></div><div id="menu-grid" class="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3"></div>
+    <div id="subscription-lock" role="status" class="text-center p-5 rounded-2xl bg-slate-800 border border-amber-500/30 text-slate-200 mb-4" hidden><strong id="subscription-lock-title">Subscription required</strong><p id="subscription-lock-copy" class="mt-2 text-sm text-slate-400"></p></div><div id="connection-status" class="hidden text-xs text-slate-400 mb-5" role="status"></div><div id="menu-grid" class="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3"></div>
     <div id="empty-state" class="hidden text-center py-20 fade-in">
      <div class="w-24 h-24 mx-auto rounded-3xl glow-border flex items-center justify-center mb-6"><i data-lucide="layout-grid" class="w-12 h-12 text-slate-600"></i></div>
      <p class="text-slate-400 text-lg font-semibold">No menus yet</p>
@@ -632,7 +633,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    <div class="flex justify-between"><span>Expiry date</span><strong id="subscription-expiry">—</strong></div>
    <div class="flex justify-between"><span>Days remaining</span><strong id="subscription-days">—</strong></div>
   </div>
-  <p class="text-xs text-amber-200">License management is available. Automatic access enforcement is pending rollout.</p>
+  <p class="text-xs text-amber-200">Crew Room access checks are enabled. Direct application access enforcement is pending rollout.</p>
   <label for="subscription-choice" class="block font-semibold text-sm">Subscription period</label>
   <select id="subscription-choice" class="w-full rounded-lg bg-slate-800 border border-slate-600 p-3 text-white"><option value="12_months">12 Months</option><option value="24_months">24 Months</option><option value="lifetime">Lifetime</option><optgroup label="Demo trial"><option value="trial_7">Trial · 7 Days</option><option value="trial_14">Trial · 14 Days</option><option value="trial_30">Trial · 30 Days</option></optgroup></select>
   <p id="subscription-preview" class="text-sm text-amber-200"></p>
@@ -647,6 +648,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   import { getFirestore, doc, collection, onSnapshot, addDoc, setDoc, getDoc, getDocFromServer, getDocsFromServer, writeBatch, runTransaction, serverTimestamp, Timestamp, query, where, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
   import { firebaseConfig, defaultBrand } from "./config.js";
   import { mountSubscriptionPanel } from "./subscription-management.mjs";
+  import { createSubscriptionGate } from "./subscription-access.mjs";
   // Shared portal session. Integrated apps use this exact name and the same Firebase API key.
   const app = initializeApp(firebaseConfig,"skyops-crew-sso");
   const db = getFirestore(app);
@@ -673,6 +675,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   function gaStorePreview(){try{const cards=allMenus.filter(m=>!m.parent_id&&checkAccess(m,true)).sort((a,b)=>(a.order||0)-(b.order||0)).slice(0,24).map(m=>{const publiclyListed=!m.is_hidden&&(!m.access_positions||m.access_positions==='All')&&Array.isArray(m.allowed)&&m.allowed.includes('*');return publiclyListed?{name:String(m.name||'').slice(0,100),image:menuImageSrc(m.image_url).slice(0,340000)}:{name:'',image:''};});if(cards.length)sessionStorage.setItem(gaPreviewKey,JSON.stringify({uid:currentUser.id,at:Date.now(),cards}));}catch(_){}}
   function gaShowPreview(user){try{const s=JSON.parse(sessionStorage.getItem(gaPreviewKey)||'null');if(!s||s.uid!==user.uid||Date.now()-s.at>1800000||Date.now()<s.at||!Array.isArray(s.cards)||!s.cards.length)return false;const grid=byId('menu-grid');grid.replaceChildren();for(const item of s.cards.slice(0,24)){const card=document.createElement('div');card.className='menu-card bg-slate-800 rounded-2xl overflow-hidden border border-slate-700 aspect-square flex flex-col';const image=document.createElement('div');image.className='flex-1 bg-slate-700/50 flex items-center justify-center overflow-hidden';const src=menuImageSrc(item.image);if(src){const img=document.createElement('img');img.src=src;img.alt='';img.className='w-full h-full object-cover';image.append(img);}const label=document.createElement('div');label.className='p-1.5 h-10 text-center flex items-center justify-center text-slate-200 text-xs';label.textContent=String(item.name||'').slice(0,100);card.append(image,label);grid.append(card);}gaVisualPreview=true;byId('app').dataset.returnMode='preview';byId('app').inert=true;byId('empty-state').classList.add('hidden');byId('admin-controls').classList.add('hidden');byId('dash-welcome').textContent='Crew Room';byId('loading-screen').classList.add('hidden');byId('login-screen').classList.add('hidden');byId('app').classList.remove('hidden');return true;}catch(_){return false}}
   function gaOpenApp(value){
+    if(!subscriptionGate.isActive())return;
     const url=gaFreshAppUrl(value);if(!url)return;
     if(gaIsInternalApp(url)){
       const target=new URL(url);
@@ -852,7 +855,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       history.pushState({ view: 'init' }, '');
   }
 
-  function clearSession(){if(byId('airport-master-dialog').open)byId('airport-master-dialog').close();delete byId('app').dataset.gaBootPreview;gaVisualPreview=false;byId('app').inert=false;if(byId('central-master-dialog').open)byId('central-master-dialog').close();byId('menu-grid').replaceChildren();byId('submenu-grid').replaceChildren();currentUser=null;isAdmin=false;isSuper=false;allMenus=[];allUsers=[];isDataInitialized=false;menuLoadError=false;++dataGeneration;stops.forEach(f=>f());stops=[];byId('empty-state').classList.add('hidden');}
+  function clearSession(){subscriptionGate.reset();if(byId('subscription-dialog').open)byId('subscription-dialog').close();if(byId('airport-master-dialog').open)byId('airport-master-dialog').close();delete byId('app').dataset.gaBootPreview;gaVisualPreview=false;byId('app').inert=false;if(byId('central-master-dialog').open)byId('central-master-dialog').close();byId('menu-grid').replaceChildren();byId('submenu-grid').replaceChildren();currentUser=null;isAdmin=false;isSuper=false;allMenus=[];allUsers=[];isDataInitialized=false;menuLoadError=false;++dataGeneration;stops.forEach(f=>f());stops=[];byId('empty-state').classList.add('hidden');}
   function loginScreen(message=''){
      gaClearPreview();clearSession();if(byId('settings-dialog').open)byId('settings-dialog').close();['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay'].forEach(id=>byId(id).classList.add('hidden'));byId('loading-screen').classList.add('hidden');byId('app').classList.add('hidden');byId('login-screen').classList.remove('hidden');
     byId('view-login').classList.remove('hidden');byId('view-register').classList.add('hidden');byId('view-forgot').classList.add('hidden');
@@ -1099,13 +1102,28 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         const changed=!currentUser||currentUser.role!==p.role||currentUser.position!==p.position;
         if(changed){if(byId('airport-master-dialog').open)byId('airport-master-dialog').close();if(byId('central-master-dialog').open)byId('central-master-dialog').close();if(byId('settings-dialog').open)byId('settings-dialog').close();['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay'].forEach(id=>byId(id).classList.add('hidden'));}
         currentUser=profileRecord(p,user.uid);isSuper=p.role==='superadmin';isAdmin=isSuper||p.role==='admin';
-        if(changed){allMenus=[];allUsers=[];isDataInitialized=false;menuLoadError=false;history.replaceState({view:'dashboard'},'');showAppDashboard();startData();}else{byId('dash-welcome').textContent=isAdmin?`🔐 ${isSuper?'Super Admin':'Admin'} Panel - Welcome, ${p.name}`:`✈️ Welcome, ${p.rank&&p.rank!=='-'?p.rank+' ':''}${p.name}!`;}
+        if(changed){allMenus=[];allUsers=[];isDataInitialized=false;menuLoadError=false;history.replaceState({view:'dashboard'},'');showAppDashboard();subscriptionGate.start(user.uid);startData();}else{byId('dash-welcome').textContent=isAdmin?`🔐 ${isSuper?'Super Admin':'Admin'} Panel - Welcome, ${p.name}`:`✈️ Welcome, ${p.rank&&p.rank!=='-'?p.rank+' ':''}${p.name}!`;}
       };
        // The initial getDocFromServer result is already authoritative.
        if(snap.exists())acceptProfile(snap);
        profileStop=onSnapshot(ref,{includeMetadataChanges:true},acceptProfile,err=>{if(!stillCurrent())return;sessionChecking=false;loginScreen('Account signed in, but profile access could not be verified ('+(err.code||'database error')+'). Try again.');dbError(err);});
     }catch(e){if(!stillCurrent())return;sessionChecking=false;loginScreen('Account signed in, but profile verification failed ('+(e.code||'database error')+'). Try again.');dbError(e);}
   }
+  const subscriptionGate=createSubscriptionGate({db,doc,onSnapshot,onChange:state=>{
+    const app=byId('app');app.dataset.gaSubscription=state;
+    const block=byId('subscription-lock'),blocked=!['active','checking'].includes(state);
+    block.hidden=!blocked;
+    if(blocked){
+      byId('subscription-lock-title').textContent=state==='expired'?'Subscription expired':state==='unverified'?'Subscription unavailable':'Subscription not configured';
+      byId('subscription-lock-copy').textContent=isSuper?'Open Subscribe to activate or renew access.':'Contact SkyOps Solution or your system administrator to restore access.';
+      ['airport-master-dialog','central-master-dialog','settings-dialog'].forEach(id=>{const d=byId(id);if(d?.open)d.close()});
+      ['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay'].forEach(id=>byId(id)?.classList.add('hidden'));
+      showDashboard(true);
+      byId('app').inert=false;
+    }
+  }});
+  window.addEventListener('pageshow',()=>subscriptionGate.recheck());
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)subscriptionGate.recheck()});
   mountSubscriptionPanel({db,auth,doc,getDocFromServer,runTransaction,serverTimestamp,Timestamp,isSuper:()=>isSuper});
   onAuthStateChanged(auth,user=>{void validateSession(user);});
 
