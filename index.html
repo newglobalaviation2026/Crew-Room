@@ -652,7 +652,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    <div class="flex justify-between"><span>Expiry date</span><strong id="subscription-expiry">—</strong></div>
    <div class="flex justify-between"><span>Days remaining</span><strong id="subscription-days">—</strong></div>
   </div>
-  <p class="text-xs text-amber-200">Crew Room access checks are enabled. Direct application access enforcement is pending rollout.</p>
+  <p class="text-xs text-amber-200">Subscription access checks are enforced on Crew Room and operational Firestore data, including direct application links.</p>
   <label for="subscription-choice" class="block font-semibold text-sm">Subscription period</label>
   <select id="subscription-choice" class="w-full rounded-lg bg-slate-800 border border-slate-600 p-3 text-white"><option value="12_months">12 Months</option><option value="24_months">24 Months</option><option value="lifetime">Lifetime</option><optgroup label="Demo trial"><option value="trial_7">Trial · 7 Days</option><option value="trial_14">Trial · 14 Days</option><option value="trial_30">Trial · 30 Days</option></optgroup></select>
   <p id="subscription-preview" class="text-sm text-amber-200"></p>
@@ -1122,7 +1122,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         const changed=!currentUser||currentUser.role!==p.role||currentUser.position!==p.position;
         if(changed){if(byId('airport-master-dialog').open)byId('airport-master-dialog').close();if(byId('central-master-dialog').open)byId('central-master-dialog').close();if(byId('settings-dialog').open)byId('settings-dialog').close();['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay'].forEach(id=>byId(id).classList.add('hidden'));}
         currentUser=profileRecord(p,user.uid);isSuper=p.role==='superadmin';isAdmin=isSuper||p.role==='admin';
-        if(changed){allMenus=[];allUsers=[];isDataInitialized=false;menuLoadError=false;history.replaceState({view:'dashboard'},'');showAppDashboard();subscriptionGate.start(user.uid);startData();}else{byId('dash-welcome').textContent=isAdmin?`🔐 ${isSuper?'Super Admin':'Admin'} Panel - Welcome, ${p.name}`:`✈️ Welcome, ${p.rank&&p.rank!=='-'?p.rank+' ':''}${p.name}!`;}
+        if(changed){++dataGeneration;stops.forEach(f=>f());stops=[];allMenus=[];allUsers=[];isDataInitialized=false;menuLoadError=false;history.replaceState({view:'dashboard'},'');showAppDashboard();subscriptionGate.start(user.uid);if(subscriptionGate.isActive()&&!stops.length)startData();}else{byId('dash-welcome').textContent=isAdmin?`🔐 ${isSuper?'Super Admin':'Admin'} Panel - Welcome, ${p.name}`:`✈️ Welcome, ${p.rank&&p.rank!=='-'?p.rank+' ':''}${p.name}!`;}
       };
        // The initial getDocFromServer result is already authoritative.
        if(snap.exists())acceptProfile(snap);
@@ -1142,7 +1142,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     const app=byId('app');app.dataset.gaSubscription=state;
     const block=byId('subscription-lock'),blocked=!['active','checking'].includes(state);
     block.hidden=!blocked;
+    if(state==='active'&&currentUser&&!stops.length)startData();
     if(blocked){
+      ++dataGeneration;stops.forEach(f=>f());stops=[];allMenus=[];allUsers=[];isDataInitialized=false;menuLoadError=false;
       byId('subscription-lock-title').textContent=state==='expired'?'Subscription expired':state==='unverified'?'Subscription unavailable':'Subscription not configured';
       byId('subscription-lock-copy').textContent=isSuper?'Open Subscribe to activate or renew access.':'Contact SkyOps Solution or your system administrator to restore access.';
       ['airport-master-dialog','central-master-dialog','settings-dialog'].forEach(id=>{const d=byId(id);if(d?.open)d.close()});
