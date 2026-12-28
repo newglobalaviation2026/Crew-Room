@@ -1,0 +1,88 @@
+// COMPONENT CONTROL ONLY — proposed additive matches.
+// Do NOT deploy this as a complete ruleset. Merge INSIDE the existing
+// match /databases/{database}/documents block, after reviewing live overlapping grants.
+// Data models:
+// gaComponentAircraft/{id}: reg,type,updated (WIB date), hours (decimal), landings,
+//   rev, createdAt/By, updatedAt/By.
+// gaComponentRecords/{id}: aircraft (existing aircraft doc ID), name,pn,sn,
+//   position,record,base,install,due,date,notes,photo,rev, audit metadata.
+// All fields required; nullable numeric limits and empty calendar dates allowed.
+// No writes to shared Crew Room profile, branding, aircraft master, or subscription.
+function gaCcAuth() {
+  return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous';
+}
+function gaCcProfile() {
+  return get(/databases/$(database)/documents/skyopsCrewProfiles/$(request.auth.uid)).data;
+}
+function gaCcLicense() {
+  return get(/databases/$(database)/documents/skyopsSubscription/license).data;
+}
+function gaCcActive() {
+  return gaCcAuth()
+    && exists(/databases/$(database)/documents/skyopsCrewProfiles/$(request.auth.uid))
+    && gaCcProfile().active == true
+    && exists(/databases/$(database)/documents/skyopsSubscription/license)
+    && gaCcLicense().periodStart is timestamp && gaCcLicense().periodStart <= request.time
+    && ((gaCcLicense().plan == 'lifetime' && gaCcLicense().expiresAt == null)
+        || (gaCcLicense().plan in ['12_months','24_months','trial_7','trial_14','trial_30']
+            && gaCcLicense().expiresAt is timestamp
+            && gaCcLicense().expiresAt > request.time
+            && gaCcLicense().expiresAt > gaCcLicense().periodStart));
+}
+function gaCcEditor() {
+  return gaCcActive() && (gaCcProfile().role in ['admin','superadmin']
+    || gaCcProfile().position in ['Engineer','Chief Engineer','Chief Inspector','Maintenance Manager']);
+}
+function gaCcSuper() {return gaCcActive() && gaCcProfile().role == 'superadmin';}
+function gaCcText(v,min,max) {return v is string && v.size() >= min && v.size() <= max;}
+function gaCcHours(v) {return v is number && v >= 0 && v <= 1000000;}
+function gaCcMaybeHours(v) {return v == null || gaCcHours(v);}
+function gaCcDate(v) {
+  // Date-only WIB business label; format validation, calendar validity checked in native date input.
+  return v is string && v.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+}
+function gaCcAudit(d) {
+  return d.rev is int && d.rev >= 1 && d.rev <= 1000000
+    && gaCcText(d.createdBy,1,128) && d.createdAt is timestamp
+    && d.updatedBy == request.auth.uid && d.updatedAt == request.time;
+}
+function gaCcCreated(d) {return d.rev == 1 && d.createdBy == request.auth.uid && d.createdAt == request.time;}
+function gaCcUpdated(d) {
+  return d.rev == resource.data.rev+1 && d.createdBy == resource.data.createdBy
+    && d.createdAt == resource.data.createdAt;
+}
+function gaCcValidAircraft(d) {
+  return d.keys().hasAll(['reg','type','hours','landings','updated','rev','createdBy','createdAt','updatedBy','updatedAt'])
+    && d.keys().hasOnly(['reg','type','hours','landings','updated','rev','createdBy','createdAt','updatedBy','updatedAt'])
+    && gaCcText(d.reg,1,24) && d.reg.matches('^[A-Z0-9-]+$') && gaCcText(d.type,1,100)
+    && gaCcHours(d.hours) && d.landings is int && d.landings >= 0 && d.landings <= 10000000
+    && gaCcDate(d.updated) && gaCcAudit(d);
+}
+function gaCcValidComponent(d) {
+  return d.keys().hasAll(['aircraft','name','pn','sn','position','record','base','install','due','date','notes','photo','rev','createdBy','createdAt','updatedBy','updatedAt'])
+    && d.keys().hasOnly(['aircraft','name','pn','sn','position','record','base','install','due','date','notes','photo','rev','createdBy','createdAt','updatedBy','updatedAt'])
+    && gaCcText(d.aircraft,1,64) && d.aircraft.matches('^[A-Za-z0-9_-]+$')
+    && exists(/databases/$(database)/documents/gaComponentAircraft/$(d.aircraft))
+    && gaCcText(d.name,1,120) && gaCcText(d.pn,1,100) && gaCcText(d.sn,1,100)
+    && gaCcText(d.position,0,100) && d.record in ['Installed','Removed','Spare']
+    && gaCcMaybeHours(d.base) && gaCcMaybeHours(d.install) && gaCcMaybeHours(d.due)
+    && (d.install == null || d.install <= get(/databases/$(database)/documents/gaComponentAircraft/$(d.aircraft)).data.hours)
+    && (d.date == '' || gaCcDate(d.date)) && gaCcText(d.notes,0,500)
+    && gaCcText(d.photo,0,200000)
+    && (d.photo == '' || d.photo.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$'))
+    && gaCcAudit(d);
+}
+match /gaComponentAircraft/{id} {
+  allow read: if gaCcActive();
+  allow create: if gaCcEditor() && gaCcValidAircraft(request.resource.data) && gaCcCreated(request.resource.data);
+  allow update: if gaCcEditor() && gaCcValidAircraft(request.resource.data) && gaCcUpdated(request.resource.data)
+    && (gaCcSuper() || (request.resource.data.hours >= resource.data.hours
+      && request.resource.data.landings >= resource.data.landings));
+  allow delete: if false; // no orphaned component records
+}
+match /gaComponentRecords/{id} {
+  allow read: if gaCcActive();
+  allow create: if gaCcEditor() && gaCcValidComponent(request.resource.data) && gaCcCreated(request.resource.data);
+  allow update: if gaCcEditor() && gaCcValidComponent(request.resource.data) && gaCcUpdated(request.resource.data);
+  allow delete: if gaCcSuper();
+}
