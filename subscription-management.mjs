@@ -6,7 +6,7 @@ export function mountSubscriptionPanel({db,auth,doc,getDocFromServer,runTransact
  const format=v=>v===null?'No expiry':formatDate(v);
  function status(){
    const now=Date.now(),st=verified?statusOf(license,now):{state:'unverified'};
-   $('subscription-status').textContent=({unverified:'Not verified',unconfigured:'Not configured',invalid:'Invalid licence',active:'Active',expiring:'Expiring soon',expired:'Expired',lifetime:'Lifetime active'})[st.state]||'Not verified';
+   $('subscription-status').textContent=({unverified:'Not verified',unconfigured:'Not configured',invalid:'Invalid licence',active:'Valid',expiring:'Warning · Expiring soon',expired:'Expired',lifetime:'Valid · Lifetime'})[st.state]||'Not verified';
    $('subscription-plan').textContent=PLANS[license?.plan]?.label||'—';
    $('subscription-start').textContent=license?.periodStart?format(toMillis(license.periodStart)):'—';
    $('subscription-expiry').textContent=license?format(toMillis(license.expiresAt)):'—';
@@ -50,3 +50,4 @@ export function mountSubscriptionPanel({db,auth,doc,getDocFromServer,runTransact
    finally{busy=false;await refresh(true)}
  });
 }
+
