@@ -28,7 +28,7 @@
 </script>
 
   <meta charset="UTF-8">
-  <meta name="ga-release-id" content="20261228-suite-scope-v1">
+  <meta name="ga-release-id" content="20261228-directory-license-v2">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="theme-color" content="#141210">
   <title>Global Aviation · E-Crew</title>
@@ -474,6 +474,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
       <div class="w-full min-w-0 md:w-[55%] border-t md:border-t-0 md:border-l border-slate-700/50 pt-6 md:pt-0 md:pl-8 flex flex-col">
        <h3 class="text-white font-semibold mb-4 text-lg flex items-center gap-2"><i data-lucide="book-open" class="w-5 h-5 text-cyan-400"></i> User Directory</h3>
+       <div class="relative mb-3"><label for="directory-search" class="sr-only">Search users</label><input id="directory-search" type="search" autocomplete="off" placeholder="Search name, email, rank or position…" class="w-full bg-slate-800/50 border border-slate-700/50 rounded-xl px-4 py-2.5 text-white text-sm placeholder-slate-400 focus:outline-none focus:border-cyan-500 transition"></div>
        <div class="flex flex-wrap gap-2 mb-3" role="group" aria-label="User directory filter">
         <button id="directory-active" type="button" class="px-3 py-2 rounded-lg border border-cyan-500/40 text-cyan-300 text-xs font-semibold" aria-pressed="true">Active <span id="directory-active-count"></span></button>
         <button id="directory-pending" type="button" class="px-3 py-2 rounded-lg border border-slate-600 text-slate-300 text-xs font-semibold" aria-pressed="false">Pending <span id="directory-pending-count"></span></button>
@@ -1421,7 +1422,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   document.getElementById('btn-users').onclick = () => {
     history.pushState({ view: 'modal_users' }, '');
     document.getElementById('users-modal').classList.remove('hidden');
-    directoryFilter='active';byId('directory-msg').textContent='';crewLicenseVisibility('u');renderUsersList();
+    directoryFilter='active';byId('directory-search').value='';byId('directory-msg').textContent='';crewLicenseVisibility('u');renderUsersList();
   };
 
   document.getElementById('users-modal-close').onclick = () => history.back();
@@ -1435,9 +1436,17 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   byId('directory-active').onclick=()=>{directoryFilter='active';renderUsersList();};
   byId('directory-pending').onclick=()=>{directoryFilter='pending';renderUsersList();};
   byId('directory-disabled').onclick=()=>{directoryFilter='disabled';renderUsersList();};
+  // GA_USER_DIRECTORY_SEARCH_V1: filter only the already-authorized directory in memory.
+  function directorySearchMatch(user,query){
+    const terms=String(query||'').trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const haystack=[user.name,user.email,user.rank,user.position,user.requestedPosition,user.rule,user.role].map(x=>String(x??'').toLowerCase()).join(' ');
+    return terms.every(term=>haystack.includes(term));
+  }
+  byId('directory-search').addEventListener('input',renderUsersList);
   function renderUsersList() {
     const list = document.getElementById('users-list');
-    const groups={active:allUsers.filter(u=>directoryStatus(u)==='Active'),pending:allUsers.filter(u=>directoryStatus(u)==='Pending'),disabled:allUsers.filter(u=>directoryStatus(u)==='Disabled')};
+    const search=byId('directory-search').value.trim(),matched=allUsers.filter(u=>directorySearchMatch(u,search));
+    const groups={active:matched.filter(u=>directoryStatus(u)==='Active'),pending:matched.filter(u=>directoryStatus(u)==='Pending'),disabled:matched.filter(u=>directoryStatus(u)==='Disabled')};
     const visible=groups[directoryFilter]||groups.active;
     for(const filter of ['active','pending','disabled']){
       byId('directory-'+filter+'-count').textContent='('+groups[filter].length+')';
@@ -1447,7 +1456,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       btn.classList.toggle('border-slate-600',!selected);btn.classList.toggle('text-slate-300',!selected);
     }
     if (visible.length === 0) {
-      list.innerHTML = '<div class="text-center py-10 text-slate-500 text-sm flex flex-col items-center"><i data-lucide="users-2" class="w-10 h-10 mb-2 opacity-30"></i>No users in this list.</div>';
+      list.innerHTML = '<div class="text-center py-10 text-slate-500 text-sm flex flex-col items-center"><i data-lucide="users-2" class="w-10 h-10 mb-2 opacity-30"></i>'+(search?'No matching users in this category.':'No users in this list.')+'</div>';
       gaRenderIcons(); return;
     }
     
@@ -1470,13 +1479,16 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   byId('users-list').onclick=e=>{const b=e.target.closest('[data-user-action]');if(!b)return;if(b.dataset.userAction==='edit')window.openEditUser(b.dataset.userId);else window.deleteUserRecord(b.dataset.userId);};
   function canManage(p){return isAdmin&&currentUser&&p&&p.role!=='superadmin'&&p.id!==currentUser.id&&(isSuper||p.role==='user');}
   // GA_MANAGE_UID_LICENSE_V1
-   function crewLicenseRank(rank){return ['CAPTAIN','FIRST OFFICER','ENGINEER','HLO','FOO','HLO/FOO','FOO/HLO'].includes(String(rank||'').trim().toUpperCase().replace(/\s*\/\s*/g,'/'));}
-   function crewLicenseVisibility(prefix){const show=crewLicenseRank(byId(prefix+'-rank').value);byId(prefix+'-license-wrap').classList.toggle('hidden',!show);byId(prefix+'-license').disabled=!show||(prefix==='eu'&&!editLicenseState?.ready);}
+   function crewLicenseRank(rank){return ['CAPTAIN','FIRST OFFICER','ENGINEER','HLO','FOO','HLO/FOO','FOO/HLO','INSTRUCTOR','FLIGHT INSTRUCTOR','PILOT','CHIEF PILOT','CHIEF PILOT ROTARY WING','CHIEF PILOT FIXED WING','CHIEF ENGINEER'].includes(String(rank||'').trim().toUpperCase().replace(/\s*\/\s*/g,'/').replace(/\s+/g,' '));}
+   function crewLicenseEligible(rank,position){return crewLicenseRank(rank)||crewLicenseRank(position);}
+   function crewLicenseVisibility(prefix){const show=crewLicenseEligible(byId(prefix+'-rank').value,byId(prefix+'-pos').value);byId(prefix+'-license-wrap').classList.toggle('hidden',!show);byId(prefix+'-license').disabled=!show||(prefix==='eu'&&!editLicenseState?.ready);}
    function crewLicenseProjection(p,license,actor){return {name:p.name,rank:p.rank,position:p.position,active:p.active===true,licenseNo:license,updatedBy:actor,updatedAt:serverTimestamp()};}
    const crewLicenseRef=uid=>doc(db,'skyopsCrewOperational',uid);
    let editLicenseState=null;
    byId('u-rank').addEventListener('change',()=>crewLicenseVisibility('u'));
    byId('eu-rank').addEventListener('change',()=>crewLicenseVisibility('eu'));
+   byId('u-pos').addEventListener('change',()=>crewLicenseVisibility('u'));
+   byId('eu-pos').addEventListener('change',()=>crewLicenseVisibility('eu'));
    crewLicenseVisibility('u');crewLicenseVisibility('eu');
    window.openEditUser=async id=>{
     const p=allUsers.find(u=>u.id===id);
@@ -1507,13 +1519,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   byId('user-form').onsubmit=async e=>{
     e.preventDefault();const btn=byId('btn-user-submit');btn.disabled=true;
     const role=byId('u-role').value;if(!isAdmin||(!isSuper&&role==='admin')){message('u-form-msg','Only Super Admin may create administrators.');btn.disabled=false;return;}
-    const actor=auth.currentUser?.uid,profile={name:byId('u-name').value.trim(),email:byId('u-email').value.trim().toLowerCase(),rank:byId('u-rank').value,position:byId('u-pos').value,rule:byId('u-rule').value,role,active:true};const license=crewLicenseRank(profile.rank)?byId('u-license').value.trim():'';const password=byId('u-pass').value;
+    const actor=auth.currentUser?.uid,profile={name:byId('u-name').value.trim(),email:byId('u-email').value.trim().toLowerCase(),rank:byId('u-rank').value,position:byId('u-pos').value,rule:byId('u-rule').value,role,active:true};const license=crewLicenseEligible(profile.rank,profile.position)?byId('u-license').value.trim():'';const password=byId('u-pass').value;
      if(license.length>80){message('u-form-msg','License must be 80 characters or fewer.');btn.disabled=false;return;}
      const secondary=initializeApp(firebaseConfig,'provision-'+Date.now());const sa=getAuth(secondary);let created;
     try{
       created=(await createUserWithEmailAndPassword(sa,profile.email,password)).user;
        if(!actor||auth.currentUser?.uid!==actor||!isAdmin||(!isSuper&&role==='admin'))throw Error('Session changed');
-       const batch=writeBatch(db);batch.set(doc(usersRef,created.uid),profile);if(crewLicenseRank(profile.rank))batch.set(crewLicenseRef(created.uid),crewLicenseProjection(profile,license,actor));await batch.commit();
+       const batch=writeBatch(db);batch.set(doc(usersRef,created.uid),profile);if(crewLicenseEligible(profile.rank,profile.position))batch.set(crewLicenseRef(created.uid),crewLicenseProjection(profile,license,actor));await batch.commit();
        byId('user-form').reset();crewLicenseVisibility('u');message('u-form-msg','User created successfully.',true);
     }catch(err){if(created)await deleteUser(created).catch(()=>{});message('u-form-msg',err.code||'Failed to create user');}finally{await signOut(sa).catch(()=>{});await deleteApp(secondary);btn.disabled=false;}
   };
@@ -1523,7 +1535,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     const state=editLicenseState,actor=auth.currentUser?.uid;
      if(!state?.ready||state.uid!==p.id||state.actor!==actor){message('eu-form-msg','Saved license is not verified. Close and retry.');btn.disabled=false;return;}
      const changes={name:byId('eu-name').value.trim(),rank:byId('eu-rank').value,role:isSuper?byId('eu-role').value:'user',rule:byId('eu-rule').value,position:directoryStatus(p)==='Pending'&&byId('eu-active').value!=='true'?'Pending':byId('eu-pos').value,active:byId('eu-active').value==='true'};
-     const eligible=crewLicenseRank(changes.rank),license=eligible?byId('eu-license').value.trim():state.license;
+     const eligible=crewLicenseEligible(changes.rank,byId('eu-pos').value),license=eligible?byId('eu-license').value.trim():state.license;
      if(license.length>80){message('eu-form-msg','License must be 80 characters or fewer.');btn.disabled=false;return;}
      try{await runTransaction(db,async tx=>{const ref=doc(usersRef,p.id),master=crewLicenseRef(p.id);const [source,old]=await Promise.all([tx.get(ref),tx.get(master)]);if(!source.exists()||!actor||auth.currentUser?.uid!==actor||!canManage({...source.data(),id:p.id})||editLicenseState!==state)throw Error('Session changed');const current=old.exists()?String(old.data().licenseNo||''):'';if(eligible&&current!==state.license)throw Error('License changed elsewhere; reopen Edit User.');tx.update(ref,changes);if(eligible||old.exists())tx.set(master,crewLicenseProjection({...source.data(),...changes},eligible?license:current,actor));});if(editLicenseState===state&&!byId('edit-user-modal').classList.contains('hidden'))history.back();}catch(err){message('eu-form-msg',err.code||err.message||'Update failed');}finally{if(editLicenseState===state)btn.disabled=false;}
   };
