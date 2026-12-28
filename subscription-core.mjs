@@ -24,7 +24,8 @@ export function statusOf(license,now){
  if(end===null||end<=start)return {state:'invalid',active:false,daysRemaining:null};
  const daysRemaining=Math.max(0,Math.ceil((end-now)/DAY));
  if(now>=end)return {state:'expired',active:false,daysRemaining:0};
- return {state:daysRemaining<=30?'expiring':'active',active:true,daysRemaining};
+ const warningDays=PLANS[license.plan].days?3:30;
+ return {state:daysRemaining<=warningDays?'expiring':'active',active:true,daysRemaining};
 }
 export function previewPlan(license,plan,now){
  if(!Object.hasOwn(PLANS,plan)||!Number.isSafeInteger(now))throw new Error('Invalid subscription selection');
@@ -42,4 +43,16 @@ export function previewPlan(license,plan,now){
 export function formatDate(ms){
  if(ms===null)return 'No expiry';
  return new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'short',year:'numeric',timeZone:'Asia/Jakarta'}).format(ms);
+}
+
+
+// Header formatting for verified licensing, including time-limited demo plans.
+export function subscriptionHeaderStatus(license,now,verified=true){
+ if(!verified)return {label:'CHECKING',tone:'neutral',plan:'Subscription',remaining:'Verifying status'};
+ const result=statusOf(license,now);
+ const plan=PLANS[license?.plan]?.label||'Subscription';
+ const labels={active:'VALID',expiring:'WARNING',expired:'EXPIRED',lifetime:'VALID',unconfigured:'NOT CONFIGURED',invalid:'WARNING'};
+ const tones={active:'valid',expiring:'warning',expired:'expired',lifetime:'valid',unconfigured:'neutral',invalid:'warning'};
+ const remaining=result.state==='lifetime'?'No expiry':result.daysRemaining!==null?result.daysRemaining+' '+(result.daysRemaining===1?'day':'days')+' remaining':result.state==='invalid'?'Invalid license':'No active plan';
+ return {label:labels[result.state]||'WARNING',tone:tones[result.state]||'warning',plan,remaining};
 }
