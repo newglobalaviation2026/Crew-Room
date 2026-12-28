@@ -35,8 +35,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="theme-color" content="#141210">
   <title>Global Aviation · E-Crew</title>
-  <link rel="icon" href="./icon-192.png?v=ga-20261223" type="image/png">
-  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=ga-20261223">
+  <link rel="icon" href="./icon-192.png?v=ga-20261228-icon" type="image/png">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=ga-20261228-icon">
   <link id="pwa-manifest" rel="manifest" href="./manifest.webmanifest">
 <style>
 #ga-install-banner[hidden],#ga-install-details[hidden],#btn-install[hidden]{display:none!important}
@@ -170,7 +170,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   <!-- Loading Awal -->
   <div id="loading-screen" class="h-full w-full flex flex-col items-center justify-center p-4">
     <div class="w-16 h-16 rounded-2xl flex items-center justify-center shadow-2xl shadow-cyan-500/20 mb-4 animate-pulse">
-        <img src="./icon-192.png?v=ga-20261223" alt="Ecrew Logo" class="w-full h-full object-contain rounded-2xl">
+        <img src="./icon-192.png?v=ga-20261228-icon" alt="Ecrew Logo" class="w-full h-full object-contain rounded-2xl">
     </div>
     <p class="text-cyan-400 font-semibold animate-pulse" id="loading-text">Memuat Sistem...</p>
   </div>
@@ -182,7 +182,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
      <div class="absolute inset-0 bg-gradient-to-br from-slate-900/80 to-slate-900/60 rounded-3xl -z-10"></div>
      <div class="flex items-center justify-center gap-4 mb-8">
       <div class="w-14 h-14 rounded-2xl flex items-center justify-center shadow-2xl shadow-cyan-500/20">
-          <img src="./icon-192.png?v=ga-20261223" alt="Ecrew Logo" class="w-full h-full object-contain rounded-2xl">
+          <img src="./icon-192.png?v=ga-20261228-icon" alt="Ecrew Logo" class="w-full h-full object-contain rounded-2xl">
       </div>
       <h1 class="text-white font-bold text-3xl text-gradient" id="login-title">E-Crew</h1>
      </div>
@@ -286,7 +286,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
      <div class="flex items-center gap-3 sm:gap-4 flex-1">
       <button id="btn-back" class="hidden text-slate-300 hover:text-white transition hover:scale-110 p-1"><i data-lucide="arrow-left" class="w-5 h-5"></i></button>
       <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl flex items-center justify-center shadow-lg shadow-cyan-500/20 shrink-0">
-          <img src="./icon-192.png?v=ga-20261223" alt="Ecrew Logo" class="w-full h-full object-contain rounded-xl sm:rounded-2xl">
+          <img src="./icon-192.png?v=ga-20261228-icon" alt="Ecrew Logo" class="w-full h-full object-contain rounded-xl sm:rounded-2xl">
       </div>
       <div class="truncate pr-2">
        <h1 id="dash-title" class="text-white font-bold text-base sm:text-lg tracking-tight truncate">Global Aviation · E-Crew</h1>
@@ -581,10 +581,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     <label class="master-label">Secondary color<input id="s-accent2" type="color" class="master-input"></label>
     <label class="master-label">Background<input id="s-bg" type="color" class="master-input"></label>
     <label class="master-label">Panel color<input id="s-panel" type="color" class="master-input"></label>
-    <label class="master-label">Company logo (PNG/JPG/WebP)<input id="s-logo" type="file" accept="image/png,image/jpeg,image/webp" class="master-input"><span id="logo-status" class="block mt-1 text-xs" role="status">Choose an image to replace the current one.</span></label>
+    <label class="master-label">Company logo (PNG/JPG/WebP)<input id="s-logo" type="file" accept="image/png,image/jpeg,image/webp" class="master-input"><span id="logo-status" class="block mt-1 text-xs" role="status">Uploading a company logo also updates the installed app icon.</span></label>
     <label class="master-label">PWA icon (PNG/JPG/WebP)<input id="s-icon" type="file" accept="image/png,image/jpeg,image/webp" class="master-input"><span id="icon-status" class="block mt-1 text-xs" role="status">Choose an image to replace the current one.</span></label>
     </div>
-    <div class="flex items-center gap-4"><img id="logo-preview" class="w-20 h-20 object-contain rounded-xl" alt="Logo"><img id="icon-preview" class="w-16 h-16 object-contain rounded-xl" alt="PWA icon"><button type="button" id="reset-logos" class="text-xs underline">Reset images</button></div>
+    <div class="flex items-center gap-4"><img id="logo-preview" class="w-20 h-20 object-contain rounded-xl" alt="Logo"><img id="icon-preview" class="w-16 h-16 object-contain rounded-xl" alt="PWA icon"><button type="button" id="use-logo-icon" class="text-xs underline">Use company logo as icon</button><button type="button" id="reset-logos" class="text-xs underline">Reset images</button></div>
     <section class="border border-amber-500/40 rounded-xl p-4 space-y-3">
       <h3 class="text-sm font-bold text-amber-200">Another Application Logo</h3>
       <p class="text-xs text-slate-400">Shared operational logo for new PDFs across integrated Global Aviation applications. Crew Room logo and home screen icon remain separate.</p>
@@ -757,9 +757,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     byId('login-title').textContent=brand.title; byId('login-subtitle').textContent=brand.subtitle;
     byId('login-tagline').textContent=brand.tagline;byId('login-company').textContent=brand.company;
     byId('dash-title').textContent=brand.title+' · '+brand.subtitle;
-    const logo=brand.logo || './icon-192.png?v=ga-20261223';
+    const logo=brand.logo || './icon-192.png?v=ga-20261228-icon';
     document.querySelectorAll('img[alt="Ecrew Logo"]').forEach(img=>img.src=logo);
-    const icon=brand.icon || brand.logo || './icon-192.png?v=ga-20261223';
+    const icon=brand.icon || brand.logo || './icon-192.png?v=ga-20261228-icon';
     document.querySelector('link[rel="icon"]').href=icon;
     document.querySelector('link[rel="apple-touch-icon"]').href=icon;
     document.querySelector('meta[name="theme-color"]').content=brand.bg;
@@ -778,8 +778,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }
   function activateManifest(version){
     if(!navigator.serviceWorker?.controller)return;
-    const manifest=byId('pwa-manifest'), href='./manifest.webmanifest?nav=2'+(version?'&brand='+version:'');
-    if(manifest.getAttribute('href')!==href)manifest.setAttribute('href',href);
+    const manifest=byId('pwa-manifest'), href='./manifest.webmanifest';
+    if(manifest.getAttribute('href')!==href||manifest.dataset.brandVersion!==version){const fresh=manifest.cloneNode();fresh.setAttribute('href',href);fresh.dataset.brandVersion=version||'';manifest.replaceWith(fresh);}
     if(version){
       const icon='./brand-192.png?brand='+version;
       document.querySelector('link[rel="icon"]').href=icon;
@@ -795,14 +795,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     }
     const base=brandBase, cache=await caches.open('skyops-brand-'+base.pathname);
     const source=value.icon || value.logo || '';
-    const imageKey=JSON.stringify([source||'static-ga-20261223',value.pwaName,value.pwaShort,value.tagline,value.bg]);
+    const imageKey=JSON.stringify([source||'static-ga-20261228-icon',value.pwaName,value.pwaShort,value.tagline,value.bg]);
     const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(imageKey));
-    const version='v2-'+Array.from(new Uint8Array(bytes)).map(n=>n.toString(16).padStart(2,'0')).join('').slice(0,24);
+    const version='v3-'+Array.from(new Uint8Array(bytes)).map(n=>n.toString(16).padStart(2,'0')).join('').slice(0,24);
     const images=await Promise.all([192,512].map(async size=>{
       const path=new URL('brand-'+size+'.png',base);
       const url=new URL(path);url.searchParams.set('brand',version);
       const stored=await cache.match(url.href);
-      const blob=stored?await stored.blob():await resizeImage(source||new URL('icon-'+size+'.png?v=ga-20261223',base).href,size);
+      const blob=stored?await stored.blob():await resizeImage(source||new URL('icon-'+size+'.png?v=ga-20261228-icon',base).href,size);
       return {path:path.href,url:url.href,blob,size};
     }));
     if(revision!==brandRevision)return;
@@ -1428,14 +1428,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   };
   const imageState={logo:{token:0,busy:false,error:false},icon:{token:0,busy:false,error:false}};
   let savingSettings=false;
-  function refreshSaveState(){const blocked=Object.values(imageState).some(x=>x.busy||x.error);byId('save-settings').disabled=savingSettings||blocked;byId('export-brand').disabled=savingSettings||blocked;byId('import-brand').disabled=savingSettings||blocked;byId('reset-logos').disabled=savingSettings;for(const type of ['logo','icon'])byId('s-'+type).disabled=savingSettings;}
+  function refreshSaveState(){const blocked=Object.values(imageState).some(x=>x.busy||x.error);byId('save-settings').disabled=savingSettings||blocked;byId('export-brand').disabled=savingSettings||blocked;byId('import-brand').disabled=savingSettings||blocked;byId('reset-logos').disabled=savingSettings;byId('use-logo-icon').disabled=savingSettings||blocked;for(const type of ['logo','icon'])byId('s-'+type).disabled=savingSettings;}
   function imageStatus(type,text,error=false){byId(type+'-status').textContent=text;byId(type+'-status').style.color=error?'#fca5a5':'#a7f3d0';}
   function clearImageState(type,text){const state=imageState[type];state.token++;state.busy=false;state.error=false;byId('s-'+type).value='';imageStatus(type,text);}
   byId('btn-settings').onclick=()=>{
     if(!isSuper)return;
     ['company','title','subtitle','tagline','pwaName','pwaShort','accent','accent2','bg','panel'].forEach(k=>byId('s-'+k).value=brand[k]);
     byId('s-ranks').value=brand.ranks.join('\n');stagedLogo=brand.logo||'';stagedIcon=brand.icon||'';
-    byId('logo-preview').src=stagedLogo||'./icon-192.png?v=ga-20261223';byId('icon-preview').src=stagedIcon||'./icon-192.png?v=ga-20261223';
+    byId('logo-preview').src=stagedLogo||'./icon-192.png?v=ga-20261228-icon';byId('icon-preview').src=stagedIcon||stagedLogo||'./icon-192.png?v=ga-20261228-icon';
     byId('project-label').textContent=firebaseConfig.projectId;byId('settings-msg').textContent='';for(const type of ['logo','icon'])clearImageState(type,'Choose an image to replace the current one.');refreshSaveState();
     byId('settings-dialog').showModal();void loadOpsLogo();
   };
@@ -1497,13 +1497,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   ['logo','icon'].forEach(type=>byId('s-'+type).onchange=async e=>{
     const file=e.target.files[0];if(!file)return;const state=imageState[type],token=++state.token;state.busy=true;state.error=false;
     imageStatus(type,'Processing image…');byId('settings-msg').textContent='Preparing image. Please wait.';refreshSaveState();
-    try{const data=await fileData(file);if(token!==state.token)return;if(type==='logo')stagedLogo=data;else stagedIcon=data;byId(type+'-preview').src=data;imageStatus(type,'Image ready. Save application settings to apply.');}
+    try{const data=await fileData(file);if(token!==state.token)return;if(type==='logo'){stagedLogo=data;stagedIcon=data;clearImageState('icon','App icon matched to company logo.');byId('icon-preview').src=data;}else stagedIcon=data;byId(type+'-preview').src=data;imageStatus(type,'Image ready. Save application settings to apply.');}
     catch(err){if(token!==state.token)return;state.error=true;e.target.value='';imageStatus(type,'Cannot load this image. Select another PNG/JPG/WebP or reset images.',true);}
     finally{if(token===state.token){state.busy=false;const states=Object.values(imageState);byId('settings-msg').textContent=states.some(x=>x.error)?'Image not ready. Select another image or reset images.':states.some(x=>x.busy)?'Preparing image. Please wait.':'Image ready. Click Save application settings.';refreshSaveState();}}
   });
-  byId('reset-logos').onclick=()=>{stagedLogo=stagedIcon='';for(const type of ['logo','icon']){clearImageState(type,'Default image selected.');byId(type+'-preview').src='./icon-192.png?v=ga-20261223';}byId('settings-msg').textContent='Default images selected. Save to apply.';refreshSaveState();};
+  byId('use-logo-icon').onclick=()=>{if(savingSettings)return;stagedIcon=stagedLogo;clearImageState('icon','App icon matched to company logo.');byId('icon-preview').src=stagedIcon||'./icon-192.png?v=ga-20261228-icon';byId('settings-msg').textContent='Save application settings to apply. Installed icons update according to your device.';refreshSaveState();};
+  byId('reset-logos').onclick=()=>{stagedLogo=stagedIcon='';for(const type of ['logo','icon']){clearImageState(type,'Default image selected.');byId(type+'-preview').src='./icon-192.png?v=ga-20261228-icon';}byId('settings-msg').textContent='Default images selected. Save to apply.';refreshSaveState();};
   function readBrandForm(){const draft={};['company','title','subtitle','tagline','pwaName','pwaShort','accent','accent2','bg','panel'].forEach(k=>draft[k]=byId('s-'+k).value.trim());draft.ranks=[...new Set(byId('s-ranks').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean))];if(!draft.ranks.length)draft.ranks=['-'];return {...draft,logo:stagedLogo,icon:stagedIcon};}
-  byId('settings-form').onsubmit=async e=>{e.preventDefault();if(!isSuper||savingSettings||Object.values(imageState).some(x=>x.busy||x.error))return;const draft=readBrandForm();savingSettings=true;refreshSaveState();byId('settings-msg').textContent='Saving settings…';try{await setDoc(brandRef,draft);applyBrand(draft,true);byId('settings-msg').textContent='Settings saved to database. Branding updated.';}catch(err){byId('settings-msg').textContent='Unable to save: '+(err.code||err.message||'Please try again.');}finally{savingSettings=false;refreshSaveState();}};
+  byId('settings-form').onsubmit=async e=>{e.preventDefault();if(!isSuper||savingSettings||Object.values(imageState).some(x=>x.busy||x.error))return;const draft=readBrandForm();savingSettings=true;refreshSaveState();byId('settings-msg').textContent='Saving settings…';try{await setDoc(brandRef,draft);applyBrand(draft,true);byId('settings-msg').textContent='Settings saved. Logo and app icon updated. Installed home-screen icons may take time to refresh; on iPhone re-add the app if needed.';}catch(err){byId('settings-msg').textContent='Unable to save: '+(err.code||err.message||'Please try again.');}finally{savingSettings=false;refreshSaveState();}};
   byId('import-brand').onchange=async e=>{
     if(!isSuper||!e.target.files[0])return;
     try{const d=JSON.parse(await e.target.files[0].text());
