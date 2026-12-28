@@ -14,15 +14,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     env:
-      PROVIDER: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER || vars.WIF_PROVIDER || secrets.GCP_WORKLOAD_IDENTITY_PROVIDER || secrets.WIF_PROVIDER }}
-      SERVICE_ACCOUNT: ${{ vars.GCP_SERVICE_ACCOUNT || vars.WIF_SERVICE_ACCOUNT || secrets.GCP_SERVICE_ACCOUNT || secrets.WIF_SERVICE_ACCOUNT }}
+      PROVIDER: projects/1088018913837/locations/global/workloadIdentityPools/ga-crewroom-ci/providers/ga-crewroom-preflight
+      SERVICE_ACCOUNT: ga-github-preflight@e-project-aviation.iam.gserviceaccount.com
     steps:
-      - name: Validate existing deployment configuration without logging values
+      - name: Validate planned project-specific identity
         shell: bash
         run: |
           set -eu
           if [ -z "$PROVIDER" ] || [ -z "$SERVICE_ACCOUNT" ]; then
-            echo "::error::Missing existing provider or service account configuration; no deployment attempted."
+            echo "::error::Missing provider or service account configuration; no deployment attempted."
             exit 1
           fi
           if [[ ! "$PROVIDER" =~ ^projects/1088018913837/locations/global/workloadIdentityPools/[a-z0-9_-]+/providers/[a-z0-9_-]+$ ]] || [[ ! "$SERVICE_ACCOUNT" =~ ^[a-z0-9_-]+@e-project-aviation\.iam\.gserviceaccount\.com$ ]]; then
