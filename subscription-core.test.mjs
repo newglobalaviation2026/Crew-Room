@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {PLANS,addCalendarMonths,statusOf,previewPlan,formatDate} from './subscription-core.mjs';
 const at=s=>Date.parse(s);
 const now=at('2026-12-28T00:00:00+07:00');
-test('three packages only',()=>assert.deepEqual(Object.keys(PLANS),['12_months','24_months','lifetime']));
+test('three paid plans plus demo trials',()=>assert.deepEqual(Object.keys(PLANS),['12_months','24_months','lifetime','trial_7','trial_14','trial_30']));
 test('initial plan 12 months',()=>assert.equal(previewPlan(null,'12_months',now).expiresAt,at('2027-12-28T00:00:00+07:00')));
 test('24 months',()=>assert.equal(previewPlan(null,'24_months',now).expiresAt,at('2028-12-28T00:00:00+07:00')));
 test('lifetime has no expiry',()=>assert.equal(previewPlan(null,'lifetime',now).expiresAt,null));
@@ -15,3 +15,8 @@ test('missing or malformed license fails closed',()=>{assert.equal(statusOf(null
 test('warning threshold 30 days',()=>assert.equal(statusOf({plan:'12_months',periodStart:now-1000,expiresAt:now+30*86400000},now).state,'expiring'));
 test('lifetime cannot accidentally downgrade',()=>assert.throws(()=>previewPlan({plan:'lifetime',periodStart:now-1000,expiresAt:null},'12_months',now)));
 test('local date displayed Jakarta',()=>assert.equal(formatDate(now),'28 Dec 2026'));
+test('trial choices 7, 14 and 30 days',()=>{for(const d of [7,14,30])assert.equal(previewPlan(null,'trial_'+d,now).expiresAt,now+d*86400000)});
+test('trial expiry boundary',()=>assert.equal(statusOf({plan:'trial_14',periodStart:now-14*86400000,expiresAt:now},now).active,false));
+test('paid company cannot be downgraded to trial',()=>assert.throws(()=>previewPlan({plan:'12_months',periodStart:now-1000,expiresAt:now+86400000},'trial_7',now)));
+test('trial cannot be repeatedly reset',()=>assert.throws(()=>previewPlan({plan:'trial_7',periodStart:now-8*86400000,expiresAt:now-86400000},'trial_14',now)));
+test('converting trial retains remaining trial time',()=>assert.equal(previewPlan({plan:'trial_14',periodStart:now-86400000,expiresAt:now+13*86400000},'12_months',now).expiresAt,addCalendarMonths(now+13*86400000,12)));
