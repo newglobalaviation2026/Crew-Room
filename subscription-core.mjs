@@ -30,15 +30,19 @@ export function statusOf(license,now){
 export function previewPlan(license,plan,now){
  if(!Object.hasOwn(PLANS,plan)||!Number.isSafeInteger(now))throw new Error('Invalid subscription selection');
  const status=statusOf(license,now);
- if(status.state==='lifetime'&&plan!=='lifetime')throw new Error('Lifetime plan cannot be shortened by renewal');
  if(status.state==='lifetime'&&plan==='lifetime')throw new Error('Lifetime plan is already active');
  const trial=PLANS[plan].days;
- if(trial&&license!==null&&license!==undefined)throw new Error('Trial is available only for a newly configured company. Choose a paid plan to renew.');
  if(trial)return {plan,periodStart:now,expiresAt:now+trial*DAY,extendsFrom:now};
  const existingExpiry=toMillis(license?.expiresAt);
  const periodStart=status.active&&existingExpiry!==null?Math.max(now,existingExpiry):now;
  // Upgrade to lifetime is effective immediately; annual renewals retain remaining time.
  return {plan,periodStart:now,expiresAt:plan==='lifetime'?null:addCalendarMonths(periodStart,PLANS[plan].months),extendsFrom:periodStart};
+}
+export function replacementWarning(license,plan){
+ if(!license)return '';
+ if(PLANS[plan]?.days)return 'This replaces the current plan. Remaining subscription time will not be carried over.';
+ if(license.plan==='lifetime'&&plan!=='lifetime')return 'This replaces Lifetime with a time-limited plan.';
+ return '';
 }
 export function formatDate(ms){
  if(ms===null)return 'No expiry';
