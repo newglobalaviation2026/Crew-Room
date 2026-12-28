@@ -1,11 +1,11 @@
-# Component Control integration — staged source
+# Component Status integration — staged source
 
-Module URL after deployment: https://newglobalaviation2026.github.io/Crew-Room/component-control/
+Production target after tested deployment: https://newglobalaviation2026.github.io/Crew-Room/component-control/
 
-- No demo records or client-local operational records are created.
-- Existing same-origin Firebase Auth app identity `skyops-crew-sso`; active Crew Room profile and current subscription required.
-- Logo listener uses the existing central branding document. Existing Crew Room worker provides network-first navigation; module checks release.json on resume, deferring reload while editing.
-- Isolated collections: gaComponentAircraft, gaComponentRecords. Server-side rules fragment must be merged into the current LIVE e-project-aviation rules, not used as a replacement. Check overlapping wildcards, compile and test authorized/unauthorized/expired sessions before deploying. No existing collection writes or schema migrations.
-- Proposed access: active Crew Room user may view; Engineer, Chief Engineer, Chief Inspector, Maintenance Manager, Admin and Superadmin may add/edit; Superadmin only may delete component record or correct utilization downward. Aircraft deletion disabled.
-- After rules verified, merge the source branch and verify deployment. Use Crew Room Admin > Add Menu; name Component Control; URL above; assign normal active positions and optional icon. Do not add a hardcoded bypass of the existing menu registry.
-- Production data and component limitations must be supplied by qualified maintenance staff using verified records. The UI is not a maintenance release certification. Threshold defaults: 50 decimal hours or 30 calendar days.
+- No demo records or local operational records. Existing same-origin Firebase Auth identity and subscription gate.
+- Shared DMR permission source: `gaDmrSettings/access`, live permission changes apply to both modules; no settings write here. Admin/Superadmin and approved positions view only unless their position is Engineer. Only permitted Engineer can create components, and update/delete their own component records.
+- Aircraft utilization is a shared register: permitted Engineer can create and monotonically update hours and landings, registration cannot change after creation, and aircraft deletion is disabled. This avoids orphaning records. Other positions have read-only access.
+- Isolated data collections: gaComponentAircraft, gaComponentRecords. Additive rules reuse existing DMR access and audit helpers. Merge within the current LIVE rules only; compare full original byte-for-byte, check overlaps, validate positive and negative cases before publish. No changes to other collections or rule blocks.
+- Navigation target: Crew Room > Maintenance > Component Status. Use existing admin menu editor, Parent Menu Maintenance, URL above; access positions should follow Daily Maintenance Report. Module enforces the live shared permission settings even for direct URL access.
+- Ensure the new rules are published before enabling the production menu. In-console draft simulation denied unauthenticated reads, but full publish currently returns generic Firebase error. Do not activate the link until rules deployment is confirmed and live read/write checked.
+- Verify actual maintenance data against applicable approved records; this app is not an airworthiness release.
