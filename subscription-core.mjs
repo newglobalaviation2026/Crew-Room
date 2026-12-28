@@ -2,6 +2,9 @@
 export const PLANS=Object.freeze({'12_months':{label:'12 Months',months:12},'24_months':{label:'24 Months',months:24},lifetime:{label:'Lifetime',months:null},trial_7:{label:'Trial · 7 Days',days:7},trial_14:{label:'Trial · 14 Days',days:14},trial_30:{label:'Trial · 30 Days',days:30}});
 const JAKARTA_OFFSET=7*60*60*1000;
 const DAY=86400000;
+// WIB has a fixed UTC+07:00 offset; use calendar dates, not elapsed 24-hour intervals.
+export function jakartaDayIndex(ms){return Math.floor((ms+JAKARTA_OFFSET)/DAY);}
+export function nextJakartaMidnight(ms){return (jakartaDayIndex(ms)+1)*DAY-JAKARTA_OFFSET;}
 export function toMillis(value){
  if(value===null||value===undefined)return null;
  const n=typeof value.toMillis==='function'?value.toMillis():value instanceof Date?value.getTime():typeof value==='number'?value:NaN;
@@ -22,7 +25,7 @@ export function statusOf(license,now){
  if(start===null||!Number.isFinite(start)||now<start)return {state:'unconfigured',active:false,daysRemaining:null};
  if(license.plan==='lifetime')return license.expiresAt===null?{state:'lifetime',active:true,daysRemaining:null}:{state:'invalid',active:false,daysRemaining:null};
  if(end===null||end<=start)return {state:'invalid',active:false,daysRemaining:null};
- const daysRemaining=Math.max(0,Math.ceil((end-now)/DAY));
+ const daysRemaining=Math.max(0,jakartaDayIndex(end)-jakartaDayIndex(now));
  if(now>=end)return {state:'expired',active:false,daysRemaining:0};
  const warningDays=PLANS[license.plan].days?3:30;
  return {state:daysRemaining<=warningDays?'expiring':'active',active:true,daysRemaining};
