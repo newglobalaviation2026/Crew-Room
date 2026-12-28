@@ -1,4 +1,4 @@
-import {PLANS,previewPlan,statusOf,formatDate,toMillis} from './subscription-core.mjs';
+import {PLANS,previewPlan,statusOf,formatDate,toMillis,replacementWarning} from './subscription-core.mjs';
 export function mountSubscriptionPanel({db,auth,doc,getDocFromServer,runTransaction,serverTimestamp,Timestamp,isSuper}){
  const $=id=>document.getElementById(id);
  const modal=$('subscription-dialog'),button=$('btn-subscription'),ref=doc(db,'skyopsSubscription','license');
@@ -16,7 +16,7 @@ export function mountSubscriptionPanel({db,auth,doc,getDocFromServer,runTransact
    if(!verified){$('subscription-preview').textContent='Connect to verify the current subscription before making a change.';return}
    try{
      const next=previewPlan(license,$('subscription-choice').value,now);
-     $('subscription-preview').textContent='Selected plan: '+PLANS[next.plan].label+' · Expiry: '+format(next.expiresAt);
+     $('subscription-preview').textContent='Selected plan: '+PLANS[next.plan].label+' · Expiry: '+format(next.expiresAt)+(replacementWarning(license,next.plan)?' · '+replacementWarning(license,next.plan):'');
    }catch(e){$('subscription-preview').textContent=e.message;$('subscription-save').disabled=true}
  }
  async function refresh(keepMessage=false){
@@ -36,12 +36,16 @@ export function mountSubscriptionPanel({db,auth,doc,getDocFromServer,runTransact
  $('subscription-save').addEventListener('click',async()=>{
    if(busy||!verified||!manager||!isSuper()||!auth.currentUser)return;
    const plan=$('subscription-choice').value,uid=auth.currentUser.uid;
-   if(!confirm('Apply '+PLANS[plan].label+' subscription? Existing operational records will not be changed.'))return;
+   const expectedRevision=license?.revision??null;
+   let choice;try{choice=previewPlan(license,plan,Date.now())}catch(e){status();return}
+   const warning=replacementWarning(license,plan);
+   if(!confirm('Apply '+PLANS[plan].label+' subscription?\nCurrent: '+(PLANS[license?.plan]?.label||'Not configured')+' · '+(license?format(toMillis(license.expiresAt)):'—')+'\nNew expiry: '+format(choice.expiresAt)+(warning?'\n'+warning:'')+'\nExisting operational records will not be changed.'))return;
    busy=true;status();
    try{
      await runTransaction(db,async tx=>{
        if(auth.currentUser?.uid!==uid||!isSuper())throw new Error('Session changed.');
        const snap=await tx.get(ref),old=snap.exists()?snap.data():null;
+       if((old?.revision??null)!==expectedRevision)throw new Error('Subscription changed. Review and confirm the latest plan.');
        const next=previewPlan(old,plan,Date.now());
        tx.set(ref,{plan,periodStart:serverTimestamp(),expiresAt:next.expiresAt===null?null:Timestamp.fromMillis(next.expiresAt),createdAt:old?.createdAt||serverTimestamp(),updatedAt:serverTimestamp(),revision:old?old.revision+1:1});
      });
