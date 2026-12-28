@@ -1,4 +1,4 @@
-import {PLANS,previewPlan,statusOf,formatDate,toMillis,replacementWarning} from './subscription-core.mjs';
+import {PLANS,previewPlan,statusOf,formatDate,toMillis,replacementWarning} from './subscription-core.mjs?v=20261228-trial3';
 export function mountSubscriptionPanel({db,auth,doc,getDocFromServer,runTransaction,serverTimestamp,Timestamp,isSuper}){
  const $=id=>document.getElementById(id);
  const modal=$('subscription-dialog'),button=$('btn-subscription'),ref=doc(db,'skyopsSubscription','license');
