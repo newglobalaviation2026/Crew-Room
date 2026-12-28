@@ -173,6 +173,11 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         <img src="./icon-192.png?v=ga-20261228-icon" alt="Ecrew Logo" class="w-full h-full object-contain rounded-2xl">
     </div>
     <p class="text-cyan-400 font-semibold animate-pulse" id="loading-text">Memuat Sistem...</p>
+    <p id="saved-connection-detail" class="hidden mt-2 text-sm text-slate-400 text-center max-w-sm" role="status"></p>
+    <div id="saved-connection-actions" class="hidden mt-5 flex flex-col gap-3 w-full max-w-xs">
+      <button type="button" id="saved-connection-retry" class="border border-amber-500/40 text-amber-200 rounded-xl p-3 font-semibold">Retry connection</button>
+      <button type="button" id="saved-connection-logout" class="text-sm text-slate-400 p-2">Sign out / Use another account</button>
+    </div>
   </div>
 
   <!-- Login Screen -->
@@ -664,15 +669,19 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 </dialog>
 <script type="module">
   import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-  import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail, deleteUser, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-  import { getFirestore, doc, collection, onSnapshot, addDoc, setDoc, getDoc, getDocFromServer, getDocsFromServer, writeBatch, runTransaction, serverTimestamp, Timestamp, query, where, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+  import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, sendPasswordResetEmail, deleteUser, setPersistence, browserLocalPersistence, indexedDBLocalPersistence } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+  import { getFirestore, initializeFirestore, doc, collection, onSnapshot, addDoc, setDoc, getDoc, getDocFromServer, getDocsFromServer, writeBatch, runTransaction, serverTimestamp, Timestamp, query, where, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
   import { firebaseConfig, defaultBrand } from "./config.js";
   import { mountSubscriptionPanel } from "./subscription-management.mjs?v=20261228-trial3";
   import { createSubscriptionGate } from "./subscription-access.mjs";
   import { subscriptionHeaderStatus } from "./subscription-core.mjs?v=20261228-trial3";
   // Shared portal session. Integrated apps use this exact name and the same Firebase API key.
   const app = initializeApp(firebaseConfig,"skyops-crew-sso");
-  const db = getFirestore(app);
+  // In an installed mobile web app a buffered WebChannel can stall account verification.
+  // Keep the same identity/project and Rules, but use finite long-polling responses there.
+  const installedMobile= /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) &&
+    (window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||window.matchMedia('(display-mode: fullscreen)').matches);
+  const db = installedMobile ? initializeFirestore(app,{experimentalForceLongPolling:true,experimentalAutoDetectLongPolling:false}) : getFirestore(app);
   const auth = getAuth(app);
   // Reserved, project-specific Firebase Authentication identifier for the bootstrap administrator.
   const superAdminLoginEmail = "superadmin@crew-room."+firebaseConfig.projectId+".invalid";
@@ -743,7 +752,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   });
 
   let brand={...defaultBrand}, stagedLogo='', stagedIcon='', isSuper=false, stops=[], profileStop=null, registering=false, authGeneration=0, observedUid=null, explicitLogout=false, sessionChecking=false, sessionRetryPending=false;
-  let savedRetryTimer=null,savedRetryCount=0,savedRetryRefresh=false;
+  let savedRetryTimer=null,savedRetryCount=0,savedRetryRefresh=false,savedProfileWatchdog=null;
   // Only a server-confirmed branding document may update installed-app assets.
   // The previous startup write published the placeholder before Firebase responded.
   const brandBase=new URL('./',location.href);
@@ -879,7 +888,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
   function clearSession(){subscriptionGate.reset();if(byId('subscription-dialog').open)byId('subscription-dialog').close();if(byId('airport-master-dialog').open)byId('airport-master-dialog').close();delete byId('app').dataset.gaBootPreview;gaVisualPreview=false;byId('app').inert=false;if(byId('central-master-dialog').open)byId('central-master-dialog').close();byId('menu-grid').replaceChildren();byId('submenu-grid').replaceChildren();currentUser=null;isAdmin=false;isSuper=false;allMenus=[];allUsers=[];isDataInitialized=false;menuLoadError=false;++dataGeneration;stops.forEach(f=>f());stops=[];byId('empty-state').classList.add('hidden');}
   function loginScreen(message=''){
-     cancelSavedRetry();sessionRetryPending=false;byId('retry-saved-session').classList.add('hidden');
+     cancelSavedRetry();cancelProfileWatchdog();sessionRetryPending=false;byId('retry-saved-session').classList.add('hidden');resetSavedConnectionUI();
      gaClearPreview();clearSession();if(byId('settings-dialog').open)byId('settings-dialog').close();['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay'].forEach(id=>byId(id).classList.add('hidden'));byId('loading-screen').classList.add('hidden');byId('app').classList.add('hidden');byId('login-screen').classList.remove('hidden');
     byId('view-login').classList.remove('hidden');byId('view-register').classList.add('hidden');byId('view-forgot').classList.add('hidden');
     byId('login-error').textContent=message;byId('login-error').classList.toggle('hidden',!message);
@@ -1093,34 +1102,60 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   },dbError);
   onSnapshot(positionRef,snap=>{currentPositions=snap.exists()&&Array.isArray(snap.data().items)?snap.data().items.filter(p=>typeof p==='string'&&p!=='*'):DEFAULT_POSITIONS_LIST;populatePositionDropdowns();if(isAdmin)renderPositionsList();},dbError);
   function cancelSavedRetry(){if(savedRetryTimer!==null){clearTimeout(savedRetryTimer);savedRetryTimer=null;}}
+  function cancelProfileWatchdog(){if(savedProfileWatchdog!==null){clearTimeout(savedProfileWatchdog);savedProfileWatchdog=null;}}
+  function resetSavedConnectionUI(){
+    byId('saved-connection-detail').classList.add('hidden');
+    byId('saved-connection-actions').classList.add('hidden');
+  }
+  function showSavedConnection(title,detail,actions=false){
+    byId('app').classList.add('hidden');byId('login-screen').classList.add('hidden');
+    byId('loading-screen').classList.remove('hidden');byId('loading-text').textContent=title;
+    byId('saved-connection-detail').textContent=detail;
+    byId('saved-connection-detail').classList.toggle('hidden',!detail);
+    byId('saved-connection-actions').classList.toggle('hidden',!actions);
+  }
   function showSavedSessionRetry(user,error){
     if(!user||auth.currentUser?.uid!==user.uid)return;
-    const code=String(error?.code||'').split('/').pop();
+    cancelProfileWatchdog();cancelSavedRetry();
+    const code=String(error?.code||'unknown').split('/').pop();
     const accessError=['permission-denied','unauthenticated','user-token-expired','invalid-user-token'].includes(code);
     savedRetryRefresh=accessError;
-    loginScreen(accessError?"Your sign-in is saved, but account access could not be verified. Retry saved login.":"Your sign-in is saved. Reconnecting to verify your account; no password is needed.");
-    sessionRetryPending=true;byId('retry-saved-session').classList.remove('hidden');dbError(error);
+    // Saved authentication is not a verified role. Keep the portal inaccessible
+    // until a fresh server snapshot arrives, but never ask for the same password again.
+    if(profileStop){profileStop();profileStop=null;++authGeneration;}
+    clearSession();sessionChecking=false;sessionRetryPending=true;
     const delays=[1200,3500,8000];
-    if(savedRetryCount<(accessError?1:delays.length)){
+    const willRetry=savedRetryCount<(accessError?1:delays.length);
+    showSavedConnection(willRetry?'Reconnecting to Crew Room…':'Unable to verify account access',
+      'Your sign-in is saved. '+(willRetry?'Checking the server automatically.':'Retry the connection or sign out if you need another account.')+' (Code: '+code.replace(/[^a-z0-9-]/gi,'').slice(0,60)+')',true);
+    console.warn('Crew Room profile verification:',code);
+    if(willRetry){
       const uid=user.uid,generation=authGeneration,delay=delays[savedRetryCount++];
       savedRetryTimer=setTimeout(()=>{savedRetryTimer=null;if(auth.currentUser?.uid===uid&&authGeneration===generation)void resumeSavedSession();},delay);
-    }else if(!accessError)byId('login-error').textContent="Your sign-in is saved. The server could not confirm access. Tap Retry saved login when connected.";
+    }
   }
   async function resumeSavedSession(manual=false){
-    if(!sessionRetryPending||sessionChecking||registering||explicitLogout||!auth.currentUser||byId('view-login').classList.contains('hidden'))return;
-    if(!manual&&byId('login-pass').value)return;
+    if(registering||explicitLogout||!auth.currentUser)return;
+    if(sessionChecking){
+      if(!manual||byId('saved-connection-actions').classList.contains('hidden'))return;
+      savedRetryCount=0;return validateSession(auth.currentUser);
+    }
+    if(!sessionRetryPending)return;
     cancelSavedRetry();if(manual)savedRetryCount=0;
     const user=auth.currentUser,generation=authGeneration,refresh=savedRetryRefresh;
     sessionRetryPending=false;sessionChecking=true;
+    showSavedConnection('Verifying account access…','Restoring your existing sign-in.',false);
     if(refresh){try{await user.getIdToken(true);}catch(e){if(generation===authGeneration&&auth.currentUser?.uid===user.uid){sessionChecking=false;showSavedSessionRetry(user,e);}return;}}
     if(generation!==authGeneration||auth.currentUser?.uid!==user.uid||explicitLogout||registering)return;
     sessionChecking=false;void validateSession(user);
   }
   byId('retry-saved-session').onclick=()=>void resumeSavedSession(true);
+  byId('saved-connection-retry').onclick=()=>void resumeSavedSession(true);
+  byId('saved-connection-logout').onclick=()=>void doLogout();
   window.addEventListener('online',()=>void resumeSavedSession());
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)void resumeSavedSession()});
   async function validateSession(user){
-    cancelSavedRetry();sessionRetryPending=false;byId('retry-saved-session').classList.add('hidden');
+    cancelSavedRetry();cancelProfileWatchdog();resetSavedConnectionUI();sessionRetryPending=false;byId('retry-saved-session').classList.add('hidden');
     const generation=++authGeneration, previousUid=observedUid;
     observedUid=user?.uid||null;if(previousUid!==observedUid){savedRetryCount=0;savedRetryRefresh=false;}
     if(profileStop){profileStop();profileStop=null;}
@@ -1132,22 +1167,31 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     if(registering)return;
     if(!user.email){await signOut(auth);return;}
     sessionChecking=true;
-    byId('loading-text').textContent='Verifying account access…';byId('loading-screen').classList.remove('hidden');byId('login-screen').classList.add('hidden');byId('app').classList.add('hidden');
-     gaShowPreview(user);
+    showSavedConnection('Verifying account access…','Restoring your existing sign-in.',false);
+    if(!installedMobile)gaShowPreview(user);
      const stillCurrent=()=>generation===authGeneration&&auth.currentUser?.uid===user.uid;
     const ref=doc(usersRef,user.uid);
+    let creatingPending=false,sawServerProfile=false;
     try{
-      // Do not admit users using an unverified cached profile.
-      const snap=await getDocFromServer(ref);
-      if(!stillCurrent())return;
-      if(!snap.exists()){
-        // Create the ordinary pending profile only if no profile exists on the server.
-        await setDoc(ref,{name:user.displayName||user.email.split('@')[0],email:user.email,rank:'-',position:'Pending',rule:'Member',role:'user',active:false});
-      }
-      if(!stillCurrent())return;
-      const acceptProfile=snap=>{
+      // One live server subscription, not a one-shot read followed by a second stream.
+      // Cached/missing local results are ignored; a temporarily offline SDK can reconnect.
+      savedProfileWatchdog=setTimeout(()=>{
+        if(!stillCurrent()||!sessionChecking)return;
+        showSavedConnection('Waiting for server confirmation…','Your sign-in is saved. No password is required. The connection will resume automatically.',true);
+      },12000);
+      const acceptProfile=async snap=>{
         if(!stillCurrent()||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
-        sessionChecking=false;savedRetryCount=0;savedRetryRefresh=false;cancelSavedRetry();
+        if(!snap.exists()){
+          if(sawServerProfile){sessionChecking=false;cancelProfileWatchdog();loginScreen('Crew Room access is disabled. Contact your administrator.');return;}
+          if(creatingPending)return;
+          creatingPending=true;
+          try{
+            // Preserve the existing pending-account creation path, only on verified absence.
+            await setDoc(ref,{name:user.displayName||user.email.split('@')[0],email:user.email,rank:'-',position:'Pending',rule:'Member',role:'user',active:false});
+          }catch(e){if(stillCurrent())showSavedSessionRetry(user,e);}
+          return;
+        }
+        sawServerProfile=true;sessionChecking=false;sessionRetryPending=false;savedRetryCount=0;savedRetryRefresh=false;cancelSavedRetry();cancelProfileWatchdog();resetSavedConnectionUI();
         const p=snap.data();
         if(!p||p.active!==true){loginScreen(p?.position==='Pending'?'Account pending administrator approval.':'Crew Room access is disabled. Contact your administrator.');return;}
         const changed=!currentUser||currentUser.role!==p.role||currentUser.position!==p.position;
@@ -1155,9 +1199,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         currentUser=profileRecord(p,user.uid);isSuper=p.role==='superadmin';isAdmin=isSuper||p.role==='admin';
         if(changed){++dataGeneration;stops.forEach(f=>f());stops=[];allMenus=[];allUsers=[];isDataInitialized=false;menuLoadError=false;history.replaceState({view:'dashboard'},'');showAppDashboard();subscriptionGate.start(user.uid);if(subscriptionGate.isActive()&&!stops.length)startData();}else{byId('dash-welcome').textContent=isAdmin?`🔐 ${isSuper?'Super Admin':'Admin'} Panel - Welcome, ${p.name}`:`✈️ Welcome, ${p.rank&&p.rank!=='-'?p.rank+' ':''}${p.name}!`;}
       };
-       // The initial getDocFromServer result is already authoritative.
-       if(snap.exists())acceptProfile(snap);
-       profileStop=onSnapshot(ref,{includeMetadataChanges:true},acceptProfile,err=>{if(!stillCurrent())return;sessionChecking=false;showSavedSessionRetry(user,err);});
+       profileStop=onSnapshot(ref,{includeMetadataChanges:true},snap=>acceptProfile(snap).catch(err=>{if(stillCurrent())showSavedSessionRetry(user,err)}),err=>{if(!stillCurrent())return;showSavedSessionRetry(user,err);});
     }catch(e){if(!stillCurrent())return;sessionChecking=false;showSavedSessionRetry(user,e);}
   }
   const subscriptionGate=createSubscriptionGate({db,doc,onSnapshot,onDetails:info=>{
@@ -1265,7 +1307,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   };
   byId('login-form').onsubmit=async e=>{
     e.preventDefault();const btn=e.target.querySelector('button[type=submit]');btn.disabled=true;cancelSavedRetry();sessionRetryPending=false;savedRetryCount=0;savedRetryRefresh=false;
-    try{const identifier=byId('login-user').value.trim().toLowerCase();const email=identifier==='superadmin'?superAdminLoginEmail:identifier;byId('login-error').classList.add('hidden');try{await setPersistence(auth,browserLocalPersistence)}catch(e){console.warn('Persistent browser authentication unavailable; using supported Firebase persistence.',e.code)}const result=await signInWithEmailAndPassword(auth,email,byId('login-pass').value);byId('login-pass').value='';if(!currentUser&&!sessionChecking&&auth.currentUser?.uid===result.user.uid)void validateSession(result.user);}
+    try{const identifier=byId('login-user').value.trim().toLowerCase();const email=identifier==='superadmin'?superAdminLoginEmail:identifier;byId('login-error').classList.add('hidden');try{await setPersistence(auth,indexedDBLocalPersistence)}catch(e){try{await setPersistence(auth,browserLocalPersistence)}catch(err){console.warn('Persistent browser authentication unavailable; using supported Firebase persistence.',err.code)}}const result=await signInWithEmailAndPassword(auth,email,byId('login-pass').value);byId('login-pass').value='';if(!currentUser&&!sessionChecking&&auth.currentUser?.uid===result.user.uid)void validateSession(result.user);}
     catch(err){message('login-error','Login failed. Check your email/username and password.');}finally{btn.disabled=false;}
   };
 
@@ -1307,7 +1349,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   document.getElementById('btn-logout').onclick = () => doLogout();
 
   async function doLogout(){
-    explicitLogout=true;cancelSavedRetry();sessionRetryPending=false;savedRetryCount=0;savedRetryRefresh=false;++authGeneration;sessionChecking=false;if(profileStop){profileStop();profileStop=null;}clearSession();
+    explicitLogout=true;cancelSavedRetry();cancelProfileWatchdog();resetSavedConnectionUI();sessionRetryPending=false;savedRetryCount=0;savedRetryRefresh=false;++authGeneration;sessionChecking=false;if(profileStop){profileStop();profileStop=null;}clearSession();
     if(byId('settings-dialog').open)byId('settings-dialog').close();
     ['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay'].forEach(id=>byId(id).classList.add('hidden'));
     try{await signOut(auth);byId('login-form').reset();loginScreen();}finally{explicitLogout=false;}
