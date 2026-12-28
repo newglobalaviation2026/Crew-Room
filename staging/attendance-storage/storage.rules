@@ -1,0 +1,22 @@
+rules_version = '2';
+service firebase.storage {
+ match /b/{bucket}/o {
+  function gaSubscriptionActive() {
+    let license = firestore.get(/databases/(default)/documents/skyopsSubscription/license).data;
+    return license.periodStart is timestamp &&
+      license.periodStart <= request.time &&
+      ((license.plan == 'lifetime' && license.expiresAt == null) ||
+       (license.plan in ['12_months','24_months','trial_7','trial_14','trial_30'] &&
+        license.expiresAt is timestamp && license.expiresAt > license.periodStart &&
+        request.time < license.expiresAt));
+  }
+  function member() { return request.auth != null && request.auth.token.attendanceTenant == 'global-aviation-attendance' && request.auth.token.attendanceRole in ['admin','user','news_admin'] && gaSubscriptionActive(); }
+  function admin() { return member() && request.auth.token.attendanceRole == 'admin'; }
+  function employee() { return member() && request.auth.token.attendanceRole == 'user'; }
+  function photo() { return request.resource.size <= 5 * 1024 * 1024 && request.resource.size > 0 && request.resource.contentType.matches('image/(jpeg|png|webp)'); }
+  match /attendance-media/directory/{file} { allow get: if admin() || employee(); allow create: if resource == null && admin() && photo(); }
+  match /attendance-media/logs/{uid}/{file} { allow get: if admin() || (employee() && request.auth.token.attendanceId == uid); allow create: if resource == null && (admin() || (employee() && request.auth.token.attendanceId == uid)) && photo(); }
+  match /attendance-media/news/{file} { allow get: if member(); allow create: if resource == null && member() && request.auth.token.attendanceRole in ['admin','news_admin'] && photo(); }
+ }
+}
+
