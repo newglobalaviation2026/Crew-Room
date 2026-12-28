@@ -15,23 +15,20 @@
 #subscription-header-badge[data-tone="neutral"]{color:#cbd5e1;background:#47556922}
 @media(min-width:640px){#subscription-header{font-size:12px}}
 </style>
-<!-- GA_FRESH_OPEN_V1: network-fresh top-level entry, preserving all app/session parameters. -->
+<!-- GA_FRESH_OPEN_V2: network-first navigation; never reload on startup. -->
 <script>
 (function(){
-  if(window.top!==window.self||navigator.onLine===false)return;
   try{
-    const u=new URL(location.href), key='_ga_fresh';
-    if(u.searchParams.has(key)){u.searchParams.delete(key);history.replaceState(history.state,'',u.href);return;}
-    if(u.searchParams.has('attendance_sso'))return;
-    // The controlling worker already uses network-first navigation.
-    if(navigator.serviceWorker?.controller?.scriptURL===new URL('./sw.js',location.href).href)return;
-    u.searchParams.set(key,Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));
-    location.replace(u.href);
-  }catch(e){console.warn('Fresh navigation unavailable',e);}
+    const u=new URL(location.href);
+    if(!u.searchParams.has('_ga_fresh'))return;
+    u.searchParams.delete('_ga_fresh');
+    history.replaceState(history.state,'',u.href);
+  }catch(_){}
 })();
 </script>
 
   <meta charset="UTF-8">
+  <meta name="ga-release-id" content="20261228-stable-refresh-v2">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="theme-color" content="#141210">
   <title>Global Aviation · E-Crew</title>
@@ -1964,7 +1961,9 @@ window.gaReleaseSafeToReload=(visible)=>{try{return !!(!!currentUser&&currentVie
  'use strict';
  if(window.top!==window.self||new URL(location.href).searchParams.has('attendance_sso'))return;
  if(window.gaLiveReleaseStarted)return;window.gaLiveReleaseStarted=true;
- let baseline=null,pending=null,checking=false,lastCheck=0,lastActivity=Date.now(),reloading=false,notice=null,method='HEAD',printing=false;
+ let baseline=null,pending=null,candidate=null,candidateAt=0,checking=false,lastCheck=0,lastActivity=Date.now(),reloading=false,notice=null,printing=false;
+ const releaseId=document.querySelector('meta[name="ga-release-id"]')?.content||'';
+ const attemptKey='ga-release-attempt-v2:'+location.pathname.replace(/index\.html$/,'');
  const interval=30000,idle=15000;
  function visible(id){const e=typeof id==='string'?document.getElementById(id):id;return !!(e&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'&&getComputedStyle(e).display!=='none'&&!e.closest('[hidden],.hidden,.hidden-element,[aria-hidden="true"]')&&(e.tagName!=='DIALOG'||e.open))}
  function blocked(){
@@ -1982,38 +1981,51 @@ window.gaReleaseSafeToReload=(visible)=>{try{return !!(!!currentUser&&currentVie
    document.body.append(notice);
    notice.textContent='Update available. Will update automatically when it is safe.';
  }
+ function clearNotice(){notice?.remove();notice=null;}
  function apply(){
    if(!pending||reloading||blocked())return;
+   // A release may only trigger one automatic reload per session, even if a
+   // browser/PWA serves the previous shell or strips navigation query strings.
+   try{
+     const prior=JSON.parse(sessionStorage.getItem(attemptKey)||'null');
+     if(prior?.version===pending||Date.now()-(prior?.at||0)<180000){pending=null;clearNotice();return;}
+     sessionStorage.setItem(attemptKey,JSON.stringify({version:pending,at:Date.now()}));
+   }catch(_){pending=null;clearNotice();return;}
    reloading=true;
    if(notice)notice.textContent='Updating to the latest version…';
-   try{const u=new URL(location.href);u.searchParams.set('_ga_fresh',Date.now().toString(36)+'-'+Math.random().toString(36).slice(2));location.replace(u.href)}catch(_){reloading=false}
+   try{const u=new URL(location.href);u.searchParams.set('_ga_fresh',pending.slice(-24));location.replace(u.href)}catch(_){reloading=false;pending=null;clearNotice();}
  }
  async function version(){
    const u=new URL(location.pathname,location.origin);
    if(u.pathname.endsWith('/'))u.pathname+='index.html';
-   u.searchParams.set('_ga_release_check',Date.now().toString(36));
+   u.searchParams.set('_ga_release_check','stable');
    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
    try{
-     const r=await fetch(u.href,{method,cache:'no-store',credentials:'omit',redirect:'error',signal:controller.signal});
-     if(!r.ok){if(method==='HEAD'&&[403,405,501].includes(r.status)){method='GET';baseline=null}return null}
-     if(!/^text\/html(?:;|$)/i.test(r.headers.get('content-type')||''))return null;
-     const tag=r.headers.get('etag'),modified=r.headers.get('last-modified');
-     if(tag||modified)return 'http:'+String(tag||'')+'|'+String(modified||'');
-     if(method==='HEAD'){method='GET';baseline=null;return null}
-     const content=await r.arrayBuffer(),hash=await crypto.subtle.digest('SHA-256',content);
-     return 'sha256:'+Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('');
+     const r=await fetch(u.href,{method:'GET',cache:'no-store',credentials:'omit',redirect:'error',signal:controller.signal});
+     if(!r.ok||!/^text\/html(?:;|$)/i.test(r.headers.get('content-type')||''))return null;
+     const body=await r.text();
+     if(!body.includes('ga-live-release-v1')||!body.includes('skyops-crew-sso'))return null;
+     const marker=body.match(/<meta name="ga-release-id" content="([^"]+)"/)?.[1]||'';
+     const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(body));
+     return {fingerprint:Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join(''),marker};
    }finally{clearTimeout(timer)}
  }
  async function check(force=false){
    if(checking||reloading||document.visibilityState!=='visible'||navigator.onLine===false)return;
-   const now=Date.now();if(now-lastCheck<(force?4000:interval-1000))return;
+   const now=Date.now();if(now-lastCheck<(force?10000:interval-1000))return;
    checking=true;lastCheck=now;
    try{
-     const latest=await version();if(!latest)return;
-     if(baseline===null){baseline=latest;return}
-     if(latest===baseline){pending=null;notice?.remove();notice=null;return}
+     const result=await version();if(!result)return;
+     const latest=result.fingerprint;
+     if(baseline===null){
+       if(releaseId&&result.marker&&result.marker!==releaseId)baseline='loaded:'+releaseId;
+       else{baseline=latest;return}
+     }
+     if(latest===baseline){candidate=null;pending=null;clearNotice();return}
+     if(latest!==candidate){candidate=latest;candidateAt=Date.now();pending=null;clearNotice();return}
+     if(Date.now()-candidateAt<10000)return;
      pending=latest;showNotice();apply();
-   }catch(_){/* Keep current page if offline or deployment is incomplete. */}
+   }catch(_){/* Keep the current page if offline or deployment is incomplete. */}
    finally{checking=false}
  }
  for(const name of ['pointerdown','keydown','input','change','touchstart','submit'])document.addEventListener(name,()=>{lastActivity=Date.now()},{capture:true,passive:true});
