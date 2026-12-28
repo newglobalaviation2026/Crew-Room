@@ -1,0 +1,16 @@
+// ALTERNATIVE to firestore.additive.rules, never deploy both. Insert only inside the existing database documents match. Playground passed Engineer get, unauthenticated deny, unrelated collection deny; publication still rejected.
+// Component Status: scoped to two exact collection names.
+match /{ccCollection}/{id}{
+function gaCcRead(){return request.auth != null && request.auth.token.firebase.sign_in_provider != 'anonymous' && dmrAccess();}
+function gaCcWrite(){return gaCcRead() && dmrWrite();}
+function gaCcHours(v){return v is number && v >= 0 && v <= 1000000;}
+function gaCcDate(v){return v is string && v.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');}
+function gaCcAircraft(d){return d.keys().toSet()==['reg','type','hours','landings','updated','rev','createdBy','createdAt','updatedBy','updatedAt'].toSet() && gaCPText(d.reg,1,24) && d.reg.matches('^[A-Z0-9-]+$') && gaCPText(d.type,1,100) && gaCcHours(d.hours) && d.landings is int && d.landings>=0 && d.landings<=10000000 && gaCcDate(d.updated);}
+function gaCcRecord(d){return d.keys().toSet()==['aircraft','name','pn','sn','position','record','base','install','due','date','notes','photo','rev','createdBy','createdAt','updatedBy','updatedAt'].toSet() && gaCPId(d.aircraft) && exists(/databases/$(database)/documents/gaComponentAircraft/$(d.aircraft)) && gaCPText(d.name,1,120) && gaCPText(d.pn,1,100) && gaCPText(d.sn,1,100) && gaCPText(d.position,0,100) && d.record in ['Installed','Removed','Spare'] && (d.base==null||gaCcHours(d.base)) && (d.install==null||(gaCcHours(d.install)&&d.install<=get(/databases/$(database)/documents/gaComponentAircraft/$(d.aircraft)).data.hours)) && (d.due==null||gaCcHours(d.due)) && (d.date==''||gaCcDate(d.date)) && gaCPText(d.notes,0,500) && gaCPText(d.photo,0,185000) && (d.photo==''||d.photo.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$'));}
+function ccAircraft(){return ccCollection=='gaComponentAircraft';}
+function ccRecord(){return ccCollection=='gaComponentRecords';}
+allow read:if (ccAircraft()||ccRecord())&&gaCcRead();
+allow create:if (ccAircraft()||ccRecord())&&gaCcWrite()&&gaCPCreate(request.resource.data)&&(ccAircraft()?gaCcAircraft(request.resource.data):gaCcRecord(request.resource.data));
+allow update:if (ccAircraft()||ccRecord())&&gaCcWrite()&&gaCPUpdate(request.resource.data)&&(ccAircraft()?(gaCcAircraft(request.resource.data)&&request.resource.data.reg==resource.data.reg&&request.resource.data.hours>=resource.data.hours&&request.resource.data.landings>=resource.data.landings):(resource.data.createdBy==request.auth.uid&&gaCcRecord(request.resource.data)));
+allow delete:if ccRecord()&&gaCcWrite()&&resource.data.createdBy==request.auth.uid;
+}
