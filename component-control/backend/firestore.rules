@@ -1,0 +1,8 @@
+// Only the database-scoped server service account may access data through IAM.
+// Client SDK and REST requests using Firebase user credentials must be denied.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} { allow read, write: if false; }
+  }
+}
