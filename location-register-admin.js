@@ -23,7 +23,16 @@ function render(){if(!dialog.open)return;if(!admin()){dialog.close();return}cons
  renderCatalog();
 }
 function renderCatalog(){const list=$('airport-catalog');list.replaceChildren();const q=$('airport-catalog-search').value;for(const a of A.catalog(q)){const row=textNode('div','','flex items-center gap-2 border-b border-slate-700 py-1');row.append(textNode('span',a.icao+(a.iata?'/'+a.iata:'')+' · '+a.name,'flex-1 text-sm'),button('Import',()=>fill({kind:'airport',code:a.icao,iata:a.iata,name:a.name,source:'Published airport reference'})));list.append(row)}}
-$('btn-airport-master').onclick=()=>{if(!admin()){alert('Airport Register is available to Admin and Superadmin after Crew Room access is verified.');return}clear();dialog.showModal();render()};
+export async function openAirportRegister(stillAllowed=()=>false){
+ if(!stillAllowed())return;
+ if(!admin())await new Promise((resolve,reject)=>{
+  const finish=()=>{clearTimeout(timer);document.removeEventListener('ga-airport-register',check);};
+  const check=()=>{if(!stillAllowed()||admin()){finish();resolve();}};
+  const timer=setTimeout(()=>{finish();reject(Error('Airport Register access could not be verified. Please try again.'));},12000);
+  document.addEventListener('ga-airport-register',check);check();
+ });
+ if(!stillAllowed()||!admin())return;clear();dialog.showModal();render();
+}
 $('airport-close').onclick=()=>dialog.close();$('airport-reset').onclick=clear;$('airport-kind').onchange=kind;$('airport-search').oninput=render;$('airport-catalog-search').oninput=renderCatalog;
 // Read all target keys before writing in small transactions; create-only, restartable, no overwrites.
 async function importRows(rows,source='Published airport reference'){

@@ -28,13 +28,18 @@
 </script>
 
   <meta charset="UTF-8">
-  <meta name="ga-release-id" content="20261229-wib-countdown-v1">
+  <meta name="ga-release-id" content="20261229-fast-menu-v2">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="theme-color" content="#141210">
   <title>Global Aviation · E-Crew</title>
   <link rel="icon" href="./icon-192.png?v=ga-20261228-icon" type="image/png">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=ga-20261228-icon">
   <link id="pwa-manifest" rel="manifest" href="./manifest.webmanifest?identity=2">
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js" crossorigin>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js" crossorigin>
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js" crossorigin>
 <style>
 #ga-install-banner[hidden],#ga-install-details[hidden],#btn-install[hidden]{display:none!important}
 #ga-install-banner{position:fixed;z-index:60;left:50%;bottom:max(12px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);width:min(440px,calc(100% - 24px));padding:14px;border:1px solid #a78447;border-radius:18px;background:#211e19;color:#f7f5ee;box-shadow:0 12px 35px #0008;font:500 13px/1.5 Poppins,system-ui,sans-serif}
@@ -88,35 +93,39 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 })();
 </script>
 
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+  <script defer src="https://cdn.tailwindcss.com"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
   
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&family=Lora:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&family=Lora:wght@400;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 
   <style>
-    * { font-family: 'Poppins', sans-serif; }
+    html,body{height:100%;margin:0}.hidden{display:none}
+    #loading-screen:not(.hidden){display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;box-sizing:border-box;padding:16px;color:#d4af65}
+    #loading-screen img{width:64px;height:64px;object-fit:contain;border-radius:16px}
+    #loading-screen p{margin:16px 0 0;font-weight:600}
+    * { font-family: 'Poppins', system-ui, sans-serif; }
     body { background: linear-gradient(135deg, #141210 0%, #24201b 50%, #100e0d 100%); box-sizing: border-box; }
     
     .menu-card {
-      transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+      transition: transform 140ms ease-out, border-color 140ms ease-out, box-shadow 140ms ease-out;
       border: 1px solid rgba(255,255,255,0.05);
     }
-    .menu-card:hover {
+    @media (hover:hover) and (pointer:fine){.menu-card:hover {
       transform: translateY(-5px) scale(1.02);
       box-shadow: 0 15px 35px rgba(190, 151, 76, 0.15), 0 0 25px rgba(190, 151, 76, 0.1);
       border: 1px solid rgba(190, 151, 76, 0.3);
-    }
+    }}
     
-    .fade-in { animation: fadeIn 0.16s ease-out both; }
+    .fade-in { animation: fadeIn 140ms ease-out both; }
     #menu-grid .menu-card { animation-delay:0s!important; }
     @media(prefers-reduced-motion:reduce){.fade-in,.menu-card{animation:none!important;transition:none!important;opacity:1!important;}}
     @keyframes fadeIn { to { opacity: 1; } }
     
-    .slide-up { animation: slideUp 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
-    @keyframes slideUp { from { opacity:0; transform: translateY(30px); } to { opacity:1; transform: translateY(0); } }
+    .slide-up { animation: slideUp 140ms ease-out forwards; }
+    @keyframes slideUp { from { opacity:0; transform: translateY(4px); } to { opacity:1; transform: translateY(0); } }
     
     .modal-overlay { background: rgba(0,0,0,0.7); backdrop-filter: blur(8px); }
-    .submenu-panel { animation: expandDown 0.3s ease forwards; }
+    .submenu-panel { animation: fadeIn 140ms ease-out forwards; }
     @keyframes expandDown { from { opacity:0; max-height:0; } to { opacity:1; max-height:800px; } }
     
     .glow-border {
@@ -132,7 +141,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       background-clip: text;
     }
     
-    .smooth-button { transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); position: relative; overflow: hidden; }
+    .smooth-button { transition: transform 140ms ease-out, box-shadow 140ms ease-out; position: relative; overflow: hidden; }
     .smooth-button:hover { transform: translateY(-2px); box-shadow: 0 10px 30px rgba(190, 151, 76, 0.3); }
     .smooth-button:active { transform: translateY(0); }
     
@@ -319,38 +328,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    </header>
    
    <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8">
-    <div id="subscription-lock" role="status" class="text-center p-5 rounded-2xl bg-slate-800 border border-amber-500/30 text-slate-200 mb-4" hidden><strong id="subscription-lock-title">Subscription required</strong><p id="subscription-lock-copy" class="mt-2 text-sm text-slate-400"></p></div><div id="connection-status" class="hidden text-xs text-slate-400 mb-5" role="status"></div><div id="menu-grid" class="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3"></div>
+    <div id="subscription-lock" role="status" class="text-center p-5 rounded-2xl bg-slate-800 border border-amber-500/30 text-slate-200 mb-4" hidden><strong id="subscription-lock-title">Subscription required</strong><p id="subscription-lock-copy" class="mt-2 text-sm text-slate-400"></p></div><div id="connection-status" class="hidden text-xs text-slate-400 mb-5" role="status"></div><div id="menu-sync-status" class="hidden text-xs text-slate-400 mb-3" role="status" aria-live="polite"></div><div id="menu-grid" class="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3"></div>
     <div id="empty-state" class="hidden text-center py-20 fade-in">
      <div class="w-24 h-24 mx-auto rounded-3xl glow-border flex items-center justify-center mb-6"><i data-lucide="layout-grid" class="w-12 h-12 text-slate-600"></i></div>
      <p class="text-slate-400 text-lg font-semibold">No menus yet</p>
      <p class="text-slate-500 text-sm mt-2">Click "Add Menu" to get started</p>
     </div>
    </main>
-<script id="ga-warm-visual-bootstrap">
-(function(){
-  // A same-tab visual-only preview: no account name, role, link, or privileged menu.
-  // This is not an authenticated dashboard; Firebase activates the real controls.
-  try{
-    const s=JSON.parse(sessionStorage.getItem('gaCrewReturnVisualV2')||'null');
-    if(!s||Date.now()-s.at>1800000||Date.now()<s.at||!Array.isArray(s.cards)||!s.cards.length)return;
-    const app=document.getElementById('app'),grid=document.getElementById('menu-grid'),loading=document.getElementById('loading-screen');
-    if(!app||!grid||!loading)return;
-    app.inert=true;app.dataset.gaBootPreview='1';
-    document.getElementById('dash-title').textContent='E-Crew · Crew Room';
-    document.getElementById('dash-welcome').textContent='Crew Room';
-    for(const item of s.cards.slice(0,24)){
-      const card=document.createElement('div');card.className='menu-card bg-slate-800 rounded-2xl overflow-hidden border border-slate-700 aspect-square flex flex-col';
-      const image=document.createElement('div');image.className='flex-1 bg-slate-700/50 flex items-center justify-center overflow-hidden';
-      const src=typeof item.image==='string'&&item.image.length<=340000&&(/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(item.image)||/^https?:\/\//i.test(item.image))?item.image:'';
-      if(src){const img=document.createElement('img');img.src=src;img.alt='';img.className='w-full h-full object-cover';image.append(img);}
-      const label=document.createElement('div');label.className='p-1.5 h-10 text-center flex items-center justify-center text-slate-200 text-xs';label.textContent=String(item.name||'').slice(0,100);
-      card.append(image,label);grid.append(card);
-    }
-    loading.classList.add('hidden');app.classList.remove('hidden');
-    window.setTimeout(()=>{if(app.dataset.gaBootPreview==='1'){delete app.dataset.gaBootPreview;grid.replaceChildren();app.classList.add('hidden');loading.classList.remove('hidden');}},8000);
-  }catch(_){}
-})();
-</script>
+
 
    
    <div id="submenu-overlay" class="hidden fixed inset-0 z-40 bg-slate-900 flex flex-col">
@@ -678,8 +663,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   // Shared portal session. Integrated apps use this exact name and the same Firebase API key.
   const app = initializeApp(firebaseConfig,"skyops-crew-sso");
   // Installed PWA and browser use identical Firebase client settings. Keep the same auth identity.
-  const installedMobile= /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) &&
-    (window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true||window.matchMedia('(display-mode: fullscreen)').matches);
   const db = getFirestore(app);
   const auth = getAuth(app);
   // Reserved, project-specific Firebase Authentication identifier for the bootstrap administrator.
@@ -705,11 +688,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     try{const u=new URL(value,location.href);return u.origin===location.origin&&u.origin==='https://newglobalaviation2026.github.io'&&gaModulePaths.has(u.pathname.split('/')[1].toLowerCase());}catch{return false;}
   }
   // GA_CREW_RETURN_V2: preserve the actual portal history entry, not a copied login session.
-  let gaReturnExpected=false,gaReturning=false,gaVisualPreview=false;
-  const gaPreviewKey='gaCrewReturnVisualV2';
-  function gaClearPreview(){gaVisualPreview=false;byId('app').inert=false;try{sessionStorage.removeItem(gaPreviewKey)}catch(_){}}
-  function gaStorePreview(){try{const cards=allMenus.filter(m=>!m.parent_id&&checkAccess(m,true)).sort((a,b)=>(a.order||0)-(b.order||0)).slice(0,24).map(m=>{const publiclyListed=!m.is_hidden&&(!m.access_positions||m.access_positions==='All')&&Array.isArray(m.allowed)&&m.allowed.includes('*');return publiclyListed?{name:String(m.name||'').slice(0,100),image:menuImageSrc(m.image_url).slice(0,340000)}:{name:'',image:''};});if(cards.length)sessionStorage.setItem(gaPreviewKey,JSON.stringify({uid:currentUser.id,at:Date.now(),cards}));}catch(_){}}
-  function gaShowPreview(user){try{const s=JSON.parse(sessionStorage.getItem(gaPreviewKey)||'null');if(!s||s.uid!==user.uid||Date.now()-s.at>1800000||Date.now()<s.at||!Array.isArray(s.cards)||!s.cards.length)return false;const grid=byId('menu-grid');grid.replaceChildren();for(const item of s.cards.slice(0,24)){const card=document.createElement('div');card.className='menu-card bg-slate-800 rounded-2xl overflow-hidden border border-slate-700 aspect-square flex flex-col';const image=document.createElement('div');image.className='flex-1 bg-slate-700/50 flex items-center justify-center overflow-hidden';const src=menuImageSrc(item.image);if(src){const img=document.createElement('img');img.src=src;img.alt='';img.className='w-full h-full object-cover';image.append(img);}const label=document.createElement('div');label.className='p-1.5 h-10 text-center flex items-center justify-center text-slate-200 text-xs';label.textContent=String(item.name||'').slice(0,100);card.append(image,label);grid.append(card);}gaVisualPreview=true;byId('app').dataset.returnMode='preview';byId('app').inert=true;byId('empty-state').classList.add('hidden');byId('admin-controls').classList.add('hidden');byId('dash-welcome').textContent='Crew Room';byId('loading-screen').classList.add('hidden');byId('login-screen').classList.add('hidden');byId('app').classList.remove('hidden');return true;}catch(_){return false}}
+  let gaReturnExpected=false,gaReturning=false;
+  // Discard the old unverified tab preview.
+  try{sessionStorage.removeItem('gaCrewReturnVisualV2')}catch(_){}
   function gaOpenApp(value){
     if(!subscriptionGate.isActive())return;
     const url=gaFreshAppUrl(value);if(!url)return;
@@ -720,7 +701,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         const ticket=crypto.randomUUID(), key=window.navigation?.currentEntry?.key||'';
         sessionStorage.setItem('gaCrewReturn:'+ticket,JSON.stringify({key,path:target.pathname.split('/')[1].toLowerCase(),created:Date.now()}));
         target.searchParams.set('ga_crew_return',ticket);
-        gaReturnExpected=true;gaStorePreview();
+        gaReturnExpected=true;
       }catch(_){}
       location.assign(target.href);
     }else window.open(url,'_blank','noopener,noreferrer');
@@ -742,15 +723,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     const current=()=>generation===authGeneration&&user&&auth.currentUser?.uid===user.uid&&currentUser?.id===user.uid;
     try{
       if(!user||!previous||previous.id!==user.uid)throw Error('Session changed');
-      const profile=await getDocFromServer(doc(usersRef,user.uid)),p=profile.data();
-      if(!current())throw Error('Session changed');
+      const refs=isAdmin?[menusRef]:[query(menusRef,where('allowed','array-contains','*')),query(menusRef,where('allowed','array-contains',previous.position||'__none__'))];
+      const [profile,parts]=await Promise.all([getDocFromServer(doc(usersRef,user.uid)),Promise.all(refs.map(ref=>getDocsFromServer(ref)))]),p=profile.data();
+      if(!current()||!subscriptionGate.isActive())throw Error('Session changed');
       if(!p||p.active!==true||p.role!==previous.role||p.position!==previous.position)throw Error('Profile changed');
-      const refs=isAdmin?[menusRef]:[query(menusRef,where('allowed','array-contains','*')),query(menusRef,where('allowed','array-contains',p.position||'__none__'))];
-      const parts=await Promise.all(refs.map(ref=>getDocsFromServer(ref)));
       if(!current()||currentUser.role!==p.role||currentUser.position!==p.position)throw Error('Profile changed');
       if(parts.some(s=>s.metadata.fromCache||s.metadata.hasPendingWrites))throw Error('Unconfirmed menu data');
       allMenus=[...new Map(parts.flatMap(s=>s.docs.map(d=>({...d.data(),__backendId:d.id}))).map(m=>[m.__backendId,m])).values()];
-      isDataInitialized=true;menuLoadError=false;renderData();finish();gaClearPreview();
+      isDataInitialized=true;menuLoadError=false;renderData();finish();
     }catch(_){
       // If access changed or the connection failed, do not unlock the retained menu.
       finish();void validateSession(auth.currentUser);
@@ -873,6 +853,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   let currentUser = null;
   let isAdmin = false;
   let isDataInitialized = false, menuLoadError=false, dataGeneration=0;
+  let menuPreview=[],pendingMenuTap=null,directoryStarted=false,directoryReady=false;
 
   let allMenus = [];
   let allUsers = [], directoryFilter='active';
@@ -892,10 +873,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       history.pushState({ view: 'init' }, '');
   }
 
-  function clearSession(){subscriptionGate.reset();if(byId('subscription-dialog').open)byId('subscription-dialog').close();if(byId('airport-master-dialog').open)byId('airport-master-dialog').close();delete byId('app').dataset.gaBootPreview;gaVisualPreview=false;byId('app').inert=false;if(byId('central-master-dialog').open)byId('central-master-dialog').close();byId('menu-grid').replaceChildren();byId('submenu-grid').replaceChildren();currentUser=null;isAdmin=false;isSuper=false;allMenus=[];allUsers=[];isDataInitialized=false;menuLoadError=false;++dataGeneration;stops.forEach(f=>f());stops=[];byId('empty-state').classList.add('hidden');}
+  function clearSession(){subscriptionGate.reset();if(byId('subscription-dialog').open)byId('subscription-dialog').close();if(byId('airport-master-dialog').open)byId('airport-master-dialog').close();menuPreview=[];pendingMenuTap=null;directoryStarted=false;directoryReady=false;byId('menu-sync-status').classList.add('hidden');byId('app').inert=false;if(byId('central-master-dialog').open)byId('central-master-dialog').close();byId('menu-grid').replaceChildren();byId('submenu-grid').replaceChildren();currentUser=null;isAdmin=false;isSuper=false;allMenus=[];allUsers=[];isDataInitialized=false;menuLoadError=false;++dataGeneration;stops.forEach(f=>f());stops=[];byId('empty-state').classList.add('hidden');}
   function loginScreen(message=''){
      cancelSavedRetry();cancelProfileWatchdog();sessionRetryPending=false;byId('retry-saved-session').classList.add('hidden');resetSavedConnectionUI();
-     gaClearPreview();clearSession();if(byId('settings-dialog').open)byId('settings-dialog').close();['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay'].forEach(id=>byId(id).classList.add('hidden'));byId('loading-screen').classList.add('hidden');byId('app').classList.add('hidden');byId('login-screen').classList.remove('hidden');
+     void clearMenuPreviewCache();clearSession();if(byId('settings-dialog').open)byId('settings-dialog').close();['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay'].forEach(id=>byId(id).classList.add('hidden'));byId('loading-screen').classList.add('hidden');byId('app').classList.add('hidden');byId('login-screen').classList.remove('hidden');
     byId('view-login').classList.remove('hidden');byId('view-register').classList.add('hidden');byId('view-forgot').classList.add('hidden');
     byId('login-error').textContent=message;byId('login-error').classList.toggle('hidden',!message);
     history.replaceState({view:'login'},'');currentView='login';
@@ -1056,43 +1037,135 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   // FIREBASE DATA HANDLER
   // ==========================================
   function profileRecord(p,id){return {...p,__backendId:id,id};}
+  const MENU_PREVIEW_DB='ga-admin-menu-preview-v1', MENU_PREVIEW_MAX_AGE=7*24*60*60*1000;
+  let menuPreviewDbPromise=null;
+  function previewScope(user){
+    return user&&user.active===true&&['admin','superadmin'].includes(user.role)?JSON.stringify([user.id,user.role,user.position||'',user.division||'']):null;
+  }
+  function previewDb(){
+    if(!menuPreviewDbPromise)menuPreviewDbPromise=new Promise(resolve=>{
+      try{
+        const request=indexedDB.open(MENU_PREVIEW_DB,1);
+        request.onupgradeneeded=()=>request.result.createObjectStore('preview');
+        request.onsuccess=()=>resolve(request.result);
+        request.onerror=request.onblocked=()=>resolve(null);
+      }catch{resolve(null);}
+    });
+    return menuPreviewDbPromise;
+  }
+  async function previewStorage(mode,change){
+    try{
+      const local=await previewDb();if(!local)return null;
+      return await new Promise(resolve=>{
+        const tx=local.transaction('preview',mode), store=tx.objectStore('preview'), req=change(store);
+        tx.oncomplete=()=>resolve(req.result??null);
+        tx.onerror=tx.onabort=()=>resolve(null);
+      });
+    }catch{return null;}
+  }
+  function clearMenuPreviewCache(){return previewStorage('readwrite',store=>store.delete('last'));}
+  function safePreviewImage(value){
+    const src=menuImageSrc(value);
+    // Do not persist remote image links (which may contain credentials). Inline menu icon only.
+    return src.startsWith('data:image/png;base64,')?src:'';
+  }
+  function previewTiles(menus){
+    let bytes=0;
+    return menus.filter(m=>!m.parent_id&&checkAccess(m,true)).sort((a,b)=>(a.order||0)-(b.order||0)).slice(0,160).map(m=>{
+      let icon=safePreviewImage(m.image_url);bytes+=icon.length;if(bytes>16*1024*1024)icon='';
+      return {__backendId:String(m.__backendId),name:String(m.name||'').slice(0,200),image_url:icon,is_hidden:m.is_hidden===true};
+    });
+  }
+  async function saveMenuPreview(generation){
+    const scope=previewScope(currentUser);if(!scope||!subscriptionGate.isActive()||!isAdmin||generation!==dataGeneration||!isDataInitialized)return;
+    const local=await previewDb();if(!local||generation!==dataGeneration||scope!==previewScope(currentUser)||!isDataInitialized)return;
+    // Form the visual projection only after the authoritative server snapshot arrived.
+    const record={scope,at:Date.now(),tiles:previewTiles(allMenus)};
+    await previewStorage('readwrite',store=>generation===dataGeneration&&scope===previewScope(currentUser)&&isDataInitialized&&subscriptionGate.isActive()?store.put(record,'last'):store.get('last'));
+  }
+  async function restoreMenuPreview(generation){
+    const scope=previewScope(currentUser);if(!scope||!isAdmin||!subscriptionGate.isActive())return;
+    const saved=await previewStorage('readonly',store=>store.get('last'));
+    if(generation!==dataGeneration||scope!==previewScope(currentUser)||!subscriptionGate.isActive()||!isAdmin||isDataInitialized||menuLoadError)return;
+    if(!saved||saved.scope!==scope||!Number.isFinite(saved.at)||Date.now()-saved.at<0||Date.now()-saved.at>MENU_PREVIEW_MAX_AGE||!Array.isArray(saved.tiles))return;
+    menuPreview=saved.tiles.slice(0,160).filter(m=>m&&typeof m.__backendId==='string'&&typeof m.name==='string').map(m=>({__backendId:m.__backendId,name:m.name.slice(0,200),image_url:safePreviewImage(m.image_url),is_hidden:m.is_hidden===true}));
+    if(menuPreview.length&&currentView==='dashboard')renderMenus();
+  }
+  function currentData(generation,owner){
+    return generation===dataGeneration&&!!owner&&currentUser?.id===owner&&auth.currentUser?.uid===owner&&subscriptionGate.isActive();
+  }
+  function startAdminDirectory(generation=dataGeneration,owner=currentUser?.id){
+    if(!isAdmin||directoryStarted||!currentData(generation,owner))return;
+    directoryStarted=true;
+    stops.push(onSnapshot(usersRef,{includeMetadataChanges:true},snap=>{
+      if(!currentData(generation,owner)||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
+      directoryReady=true;allUsers=snap.docs.map(d=>profileRecord(d.data(),d.id));
+      if(!byId('users-modal').classList.contains('hidden'))renderUsersList();
+    },err=>{if(currentData(generation,owner)){directoryStarted=false;directoryReady=false;dbError(err);}}));
+  }
   function renderData(){
+    if(!currentUser||!subscriptionGate.isActive())return;
+    menuPreview=[];
     byId('connection-status').textContent='';byId('connection-status').classList.add('hidden');
     if(!byId('users-modal').classList.contains('hidden'))renderUsersList();
     if(!byId('positions-modal').classList.contains('hidden'))renderPositionsList();
-    if(currentUser){
-      if(currentView==='submenu'){
-        const p=allMenus.find(m=>m.id===history.state?.parentId);
-        if(p && checkAccess(p,true))openSubmenu(p,true);else showDashboard(true);
+    if(currentView==='submenu'){
+      const p=allMenus.find(m=>m.id===history.state?.parentId);
+      if(p&&checkAccess(p,true))openSubmenu(p,true);else showDashboard(true);
+    }
+    renderMenus();void saveMenuPreview(dataGeneration);
+    const generation=dataGeneration,owner=currentUser.id;
+    if(isAdmin&&!directoryStarted)setTimeout(()=>startAdminDirectory(generation,owner),0);
+    const tap=pendingMenuTap;pendingMenuTap=null;
+    if(tap&&tap.generation===generation&&currentView==='dashboard'&&!gaReturning&&['modal','users-modal','positions-modal','edit-user-modal','exit-modal','custom-confirm-modal','restricted-modal'].every(id=>byId(id).classList.contains('hidden'))&&!['settings-dialog','subscription-dialog','airport-master-dialog','central-master-dialog'].some(id=>byId(id).open)){
+      const menu=allMenus.find(m=>m.__backendId===tap.id&&!m.parent_id);
+      if(menu&&checkAccess(menu,true)){
+        if(allMenus.some(m=>m.parent_id===menu.id))openSubmenu(menu);
+        else if(gaIsInternalApp(menu.url))gaOpenApp(menu.url);
       }
-      renderMenus();
     }
   }
   function dbError(err){console.error(err);byId('connection-status').textContent='Database access unavailable · Check configuration and access rules';byId('connection-status').classList.remove('hidden');}
   function startData(){
-     const generation=++dataGeneration, owner=currentUser?.id;
-     stops.forEach(f=>f());stops=[];allMenus=[];allUsers=[];isDataInitialized=false;menuLoadError=false;
-     const current=()=>generation===dataGeneration&&!!owner&&currentUser?.id===owner&&auth.currentUser?.uid===owner;
-     const snapshotParts=new Map();
-     const refs=isAdmin?[menusRef]:[query(menusRef,where('allowed','array-contains','*')),query(menusRef,where('allowed','array-contains',currentUser.position||'__none__'))];
-     const failMenus=err=>{if(!current())return;menuLoadError=true;isDataInitialized=false;allMenus=[];if(currentView==='submenu')showDashboard(true);renderMenus();dbError(err);};
-     refs.forEach((ref,i)=>stops.push(onSnapshot(ref,{includeMetadataChanges:true},snap=>{
-       if(!current()||menuLoadError||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
-       snapshotParts.set(i,snap.docs.map(d=>({...d.data(),__backendId:d.id})));
-       if(snapshotParts.size!==refs.length)return;
-       allMenus=[...new Map([...snapshotParts.values()].flat().map(m=>[m.__backendId,m])).values()];
-       isDataInitialized=true;renderData();
-     },failMenus)));
-     if(isAdmin)stops.push(onSnapshot(usersRef,{includeMetadataChanges:true},snap=>{
-       if(!current()||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
-       allUsers=snap.docs.map(d=>profileRecord(d.data(),d.id));
-       if(!byId('users-modal').classList.contains('hidden'))renderUsersList();
-     },err=>{if(current())dbError(err);}));
-   }
+    if(!currentUser||!subscriptionGate.isActive())return;
+    const generation=++dataGeneration,owner=currentUser.id;
+    stops.forEach(f=>f());stops=[];allMenus=[];allUsers=[];isDataInitialized=false;menuLoadError=false;directoryStarted=false;directoryReady=false;menuPreview=[];pendingMenuTap=null;
+    void restoreMenuPreview(generation);
+    const snapshotParts=new Map();
+    const refs=isAdmin?[menusRef]:[query(menusRef,where('allowed','array-contains','*')),query(menusRef,where('allowed','array-contains',currentUser.position||'__none__'))];
+    const failMenus=err=>{if(!currentData(generation,owner))return;menuLoadError=true;isDataInitialized=false;allMenus=[];menuPreview=[];pendingMenuTap=null;if(err?.code==='permission-denied')void clearMenuPreviewCache();if(currentView==='submenu')showDashboard(true);renderMenus();dbError(err);if(isAdmin)startAdminDirectory(generation,owner);};
+    refs.forEach((ref,i)=>stops.push(onSnapshot(ref,{includeMetadataChanges:true},snap=>{
+      if(!currentData(generation,owner)||menuLoadError||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;
+      snapshotParts.set(i,snap.docs.map(d=>({...d.data(),__backendId:d.id})));
+      if(snapshotParts.size!==refs.length)return;
+      allMenus=[...new Map([...snapshotParts.values()].flat().map(m=>[m.__backendId,m])).values()];
+      isDataInitialized=true;renderData();
+    },failMenus)));
+  }
    window.dataSdk={
     create: async record=>{if(!isAdmin)return {isOk:false};try{await addDoc(menusRef,record);return {isOk:true};}catch(e){dbError(e);return {isOk:false};}},
     update: async record=>{if(!isAdmin)return {isOk:false};try{const {__backendId,...data}=record;await updateDoc(doc(menusRef,__backendId),data);return {isOk:true};}catch(e){dbError(e);return {isOk:false};}},
     delete: async record=>{if(!isAdmin)return {isOk:false};try{await deleteDoc(doc(menusRef,record.__backendId));return {isOk:true};}catch(e){dbError(e);return {isOk:false};}}
+  };
+  // Load the half-megabyte catalogue and its authenticated listeners on demand.
+  let airportRegisterLoad=null;
+  byId('btn-airport-master').onclick=async()=>{
+    if(!isAdmin||!currentUser||!subscriptionGate.isActive())return;
+    const actor=currentUser.id,button=byId('btn-airport-master');
+    const stillAllowed=()=>isAdmin&&currentUser?.id===actor&&subscriptionGate.isActive();
+    button.disabled=true;button.setAttribute('aria-busy','true');
+    try{
+      if(!airportRegisterLoad)airportRegisterLoad=(async()=>{
+        if(!globalThis.GaAirport)await new Promise((resolve,reject)=>{
+          const script=document.createElement('script');script.src='./airport-format.js?v=ga-20261228';
+          script.onload=resolve;script.onerror=()=>{script.remove();reject(Error('Airport catalogue unavailable.'));};document.head.append(script);
+        });
+        return import('./location-register-admin.js?v=ga-20261229-fast-menu-v2');
+      })().catch(e=>{airportRegisterLoad=null;throw e;});
+      const register=await airportRegisterLoad;
+      if(stillAllowed())await register.openAirportRegister(stillAllowed);
+    }catch(e){if(stillAllowed())alert(e.message||'Unable to open Airport Register. Try again.');}
+    finally{button.disabled=false;button.removeAttribute('aria-busy');}
   };
   currentPositions=[...DEFAULT_POSITIONS_LIST];populatePositionDropdowns();
   applyBrand(lastBrand()||defaultBrand);
@@ -1150,7 +1223,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     cancelSavedRetry();if(manual)savedRetryCount=0;
     const user=auth.currentUser,generation=authGeneration,refresh=savedRetryRefresh;
     sessionRetryPending=false;sessionChecking=true;
-    showSavedConnection('Verifying account access…','Restoring your existing sign-in.',false);
+    showSavedConnection('Loading Crew Room…','',false);
     if(refresh){try{await user.getIdToken(true);}catch(e){if(generation===authGeneration&&auth.currentUser?.uid===user.uid){sessionChecking=false;showSavedSessionRetry(user,e);}return;}}
     if(generation!==authGeneration||auth.currentUser?.uid!==user.uid||explicitLogout||registering)return;
     sessionChecking=false;void validateSession(user);
@@ -1163,7 +1236,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   async function validateSession(user){
     cancelSavedRetry();cancelProfileWatchdog();resetSavedConnectionUI();sessionRetryPending=false;byId('retry-saved-session').classList.add('hidden');
     const generation=++authGeneration, previousUid=observedUid;
-    observedUid=user?.uid||null;if(previousUid!==observedUid){savedRetryCount=0;savedRetryRefresh=false;}
+    observedUid=user?.uid||null;if(previousUid!==observedUid){savedRetryCount=0;savedRetryRefresh=false;if(previousUid)void clearMenuPreviewCache();}
     if(profileStop){profileStop();profileStop=null;}
     sessionChecking=false;clearSession();
     if(!user){
@@ -1173,8 +1246,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     if(registering)return;
     if(!user.email){await signOut(auth);return;}
     sessionChecking=true;
-    showSavedConnection('Verifying account access…','Restoring your existing sign-in.',false);
-    if(!installedMobile)gaShowPreview(user);
+    showSavedConnection('Loading Crew Room…','',false);
      const stillCurrent=()=>generation===authGeneration&&auth.currentUser?.uid===user.uid;
     const ref=doc(usersRef,user.uid);
     let creatingPending=false,sawServerProfile=false,stage='profile';
@@ -1204,11 +1276,30 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         const changed=!currentUser||currentUser.role!==p.role||currentUser.position!==p.position;
         if(changed){if(byId('airport-master-dialog').open)byId('airport-master-dialog').close();if(byId('central-master-dialog').open)byId('central-master-dialog').close();if(byId('settings-dialog').open)byId('settings-dialog').close();['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay'].forEach(id=>byId(id).classList.add('hidden'));}
         currentUser=profileRecord(p,user.uid);isSuper=p.role==='superadmin';isAdmin=isSuper||p.role==='admin';
-        if(changed){++dataGeneration;stops.forEach(f=>f());stops=[];allMenus=[];allUsers=[];isDataInitialized=false;menuLoadError=false;try{history.replaceState({view:'dashboard'},'');}catch(e){console.warn('Crew Room navigation state unavailable',e?.name);}stage='dashboard';showAppDashboard();stage='subscription';subscriptionGate.start(user.uid);if(subscriptionGate.isActive()&&!stops.length)startData();}else{byId('dash-welcome').textContent=isAdmin?`🔐 ${isSuper?'Super Admin':'Admin'} Panel - Welcome, ${p.name}`:`✈️ Welcome, ${p.rank&&p.rank!=='-'?p.rank+' ':''}${p.name}!`;}
+        if(changed){++dataGeneration;stops.forEach(f=>f());stops=[];allMenus=[];allUsers=[];menuPreview=[];pendingMenuTap=null;directoryStarted=false;directoryReady=false;isDataInitialized=false;menuLoadError=false;if(!isAdmin)void clearMenuPreviewCache();try{history.replaceState({view:'dashboard'},'');}catch(e){console.warn('Crew Room navigation state unavailable',e?.name);}stage='dashboard';showAppDashboard();stage='subscription';if(subscriptionGate.getState()==='unverified')subscriptionGate.reset();subscriptionGate.start(user.uid);applySubscriptionState(subscriptionGate.getState());}else{byId('dash-welcome').textContent=isAdmin?`🔐 ${isSuper?'Super Admin':'Admin'} Panel - Welcome, ${p.name}`:`✈️ Welcome, ${p.rank&&p.rank!=='-'?p.rank+' ':''}${p.name}!`;}
         savedRetryCount=0;savedRetryRefresh=false;
       };
        profileStop=onSnapshot(ref,{includeMetadataChanges:true},snap=>acceptProfile(snap).catch(err=>{if(stillCurrent())showSavedSessionRetry(user,err,stage)}),err=>{if(!stillCurrent())return;showSavedSessionRetry(user,err);});
+       // Both network checks run together; menu access requires both confirmations.
+       subscriptionGate.start(user.uid);
     }catch(e){if(!stillCurrent())return;sessionChecking=false;showSavedSessionRetry(user,e);}
+  }
+  function applySubscriptionState(state){
+    const app=byId('app');app.dataset.gaSubscription=state;
+    const block=byId('subscription-lock'),blocked=!['active','checking'].includes(state);
+    block.hidden=!blocked;
+    if(!currentUser)return;
+    if(state==='checking'){menuPreview=[];pendingMenuTap=null;byId('menu-grid').replaceChildren();}
+    if(state==='active'&&subscriptionGate.isActive()&&!stops.length){startData();renderMenus();}
+    if(blocked){
+      ++dataGeneration;stops.forEach(f=>f());stops=[];allMenus=[];allUsers=[];menuPreview=[];pendingMenuTap=null;directoryStarted=false;directoryReady=false;isDataInitialized=false;menuLoadError=false;void clearMenuPreviewCache();byId('menu-sync-status').classList.add('hidden');byId('menu-grid').replaceChildren();
+      byId('subscription-lock-title').textContent=state==='expired'?'Subscription expired':state==='unverified'?'Subscription unavailable':'Subscription not configured';
+      byId('subscription-lock-copy').textContent=isSuper?'Open Subscribe to activate or renew access.':'Contact SkyOps Solution or your system administrator to restore access.';
+      ['airport-master-dialog','central-master-dialog','settings-dialog'].forEach(id=>{const d=byId(id);if(d?.open)d.close()});
+      ['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay'].forEach(id=>byId(id)?.classList.add('hidden'));
+      showDashboard(true);
+      byId('app').inert=false;
+    }
   }
   const subscriptionGate=createSubscriptionGate({db,doc,onSnapshot,onDetails:info=>{
     const visible=!!info.uid&&currentUser?.active===true&&currentUser.id===info.uid&&auth.currentUser?.uid===info.uid;
@@ -1219,21 +1310,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     byId('subscription-header-plan').textContent=v.plan==='Subscription'?v.plan:'Subscription · '+v.plan;
     byId('subscription-header-remaining').textContent=v.remaining;
     const badge=byId('subscription-header-badge');badge.textContent=v.label;badge.dataset.tone=v.tone;
-  },onChange:state=>{
-    const app=byId('app');app.dataset.gaSubscription=state;
-    const block=byId('subscription-lock'),blocked=!['active','checking'].includes(state);
-    block.hidden=!blocked;
-    if(state==='active'&&currentUser&&!stops.length)startData();
-    if(blocked){
-      ++dataGeneration;stops.forEach(f=>f());stops=[];allMenus=[];allUsers=[];isDataInitialized=false;menuLoadError=false;
-      byId('subscription-lock-title').textContent=state==='expired'?'Subscription expired':state==='unverified'?'Subscription unavailable':'Subscription not configured';
-      byId('subscription-lock-copy').textContent=isSuper?'Open Subscribe to activate or renew access.':'Contact SkyOps Solution or your system administrator to restore access.';
-      ['airport-master-dialog','central-master-dialog','settings-dialog'].forEach(id=>{const d=byId(id);if(d?.open)d.close()});
-      ['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay'].forEach(id=>byId(id)?.classList.add('hidden'));
-      showDashboard(true);
-      byId('app').inert=false;
-    }
-  }});
+  },onChange:applySubscriptionState});
   window.addEventListener('pageshow',()=>subscriptionGate.recheck());
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)subscriptionGate.recheck()});
   mountSubscriptionPanel({db,auth,doc,getDocFromServer,runTransaction,serverTimestamp,Timestamp,isSuper:()=>isSuper});
@@ -1357,7 +1434,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   document.getElementById('btn-logout').onclick = () => doLogout();
 
   async function doLogout(){
-    explicitLogout=true;cancelSavedRetry();cancelProfileWatchdog();resetSavedConnectionUI();sessionRetryPending=false;savedRetryCount=0;savedRetryRefresh=false;++authGeneration;sessionChecking=false;if(profileStop){profileStop();profileStop=null;}clearSession();
+    explicitLogout=true;void clearMenuPreviewCache();cancelSavedRetry();cancelProfileWatchdog();resetSavedConnectionUI();sessionRetryPending=false;savedRetryCount=0;savedRetryRefresh=false;++authGeneration;sessionChecking=false;if(profileStop){profileStop();profileStop=null;}clearSession();
     if(byId('settings-dialog').open)byId('settings-dialog').close();
     ['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay'].forEach(id=>byId(id).classList.add('hidden'));
     try{await signOut(auth);byId('login-form').reset();loginScreen();}finally{explicitLogout=false;}
@@ -1420,6 +1497,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   // MANAJEMEN USERS
   // ==========================================
   document.getElementById('btn-users').onclick = () => {
+    if(!isAdmin||!subscriptionGate.isActive())return;startAdminDirectory();
     history.pushState({ view: 'modal_users' }, '');
     document.getElementById('users-modal').classList.remove('hidden');
     directoryFilter='active';byId('directory-search').value='';byId('directory-msg').textContent='';crewLicenseVisibility('u');renderUsersList();
@@ -1445,6 +1523,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   byId('directory-search').addEventListener('input',renderUsersList);
   function renderUsersList() {
     const list = document.getElementById('users-list');
+    if(!directoryReady){list.textContent='Loading user directory…';return;}
     const search=byId('directory-search').value.trim(),matched=allUsers.filter(u=>directorySearchMatch(u,search));
     const groups={active:matched.filter(u=>directoryStatus(u)==='Active'),pending:matched.filter(u=>directoryStatus(u)==='Pending'),disabled:matched.filter(u=>directoryStatus(u)==='Disabled')};
     const visible=groups[directoryFilter]||groups.active;
@@ -1517,7 +1596,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     }catch(err){dbError(err);byId('directory-msg').textContent='Unable to remove user.';}});
   };
   byId('user-form').onsubmit=async e=>{
-    e.preventDefault();const btn=byId('btn-user-submit');btn.disabled=true;
+    e.preventDefault();if(!directoryReady||!subscriptionGate.isActive()){message('u-form-msg','Please wait for the user directory to load.');return;}const btn=byId('btn-user-submit');btn.disabled=true;
     const role=byId('u-role').value;if(!isAdmin||(!isSuper&&role==='admin')){message('u-form-msg','Only Super Admin may create administrators.');btn.disabled=false;return;}
     const actor=auth.currentUser?.uid,profile={name:byId('u-name').value.trim(),email:byId('u-email').value.trim().toLowerCase(),rank:byId('u-rank').value,position:byId('u-pos').value,rule:byId('u-rule').value,role,active:true};const license=crewLicenseEligible(profile.rank,profile.position)?byId('u-license').value.trim():'';const password=byId('u-pass').value;
      if(license.length>80){message('u-form-msg','License must be 80 characters or fewer.');btn.disabled=false;return;}
@@ -1670,28 +1749,23 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     const grid = document.getElementById('menu-grid');
     const empty = document.getElementById('empty-state');
     
-    if (!isDataInitialized) {
-        empty.classList.add('hidden');
-        if(menuLoadError){gaClearPreview();grid.replaceChildren();return;}
-        if(gaVisualPreview)return;
-        if(grid.dataset.loading==='1'&&grid.children.length&&!grid.querySelector('[data-id]'))return;
-        grid.dataset.loading='1';
-        grid.innerHTML = Array(12).fill().map((_, i) => `
-          <div class="menu-card bg-slate-800 rounded-2xl overflow-hidden border border-slate-700 aspect-square flex flex-col animate-pulse" style="animation-delay: ${i * 0.05}s">
-            <div class="flex-1 bg-slate-700/30"></div>
-            <div class="h-10 sm:h-11 bg-slate-700/50 border-t border-slate-700/50"></div>
-          </div>
-        `).join('');
-        empty.classList.add('hidden');
-        return;
+    const status=byId('menu-sync-status'),active=subscriptionGate.isActive(),preview=active&&!isDataInitialized&&isAdmin&&menuPreview.length>0;
+    byId('btn-add').disabled=!active||!isDataInitialized;
+    if(!active){
+      grid.replaceChildren();empty.classList.add('hidden');
+      status.textContent=subscriptionGate.getState()==='checking'?'Checking subscription…':'';
+      status.classList.toggle('hidden',!status.textContent);return;
     }
-
-    if(gaVisualPreview){gaClearPreview();grid.replaceChildren();}
-    delete grid.dataset.loading;
-    const mainMenus = allMenus
-        .filter(m => !m.parent_id)
-        .sort((a, b) => (a.order || 0) - (b.order || 0))
-        .filter(m => checkAccess(m, true));
+    if(!isDataInitialized){
+      empty.classList.add('hidden');status.classList.remove('hidden');
+      if(menuLoadError){
+        grid.replaceChildren();status.replaceChildren(document.createTextNode('Unable to load menus. '));
+        const retry=document.createElement('button');retry.type='button';retry.className='underline text-cyan-300';retry.textContent='Retry';retry.onclick=()=>{if(currentUser&&subscriptionGate.isActive()&&!isDataInitialized){startData();renderMenus();}};status.append(retry);return;
+      }
+      status.textContent=pendingMenuTap?'Checking selected menu access…':preview?'Syncing menus…':'Loading menus…';
+      if(!preview){grid.replaceChildren();return;}
+    }else{status.classList.add('hidden');status.textContent='';}
+    const mainMenus=preview?menuPreview:allMenus.filter(m=>!m.parent_id).sort((a,b)=>(a.order||0)-(b.order||0)).filter(m=>checkAccess(m,true));
 
     if (mainMenus.length === 0) {
       grid.innerHTML = '';
@@ -1713,16 +1787,17 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
         card = document.createElement('div');
         card.dataset.id = menu.__backendId;
         card.className = 'menu-card bg-slate-800 rounded-2xl overflow-hidden border border-slate-700 cursor-pointer relative group fade-in aspect-square flex flex-col';
-        card.style.animationDelay = '0s';
+        card.style.animationDelay = '0s';if(preview)card.classList.remove('fade-in');
         grid.appendChild(card);
       }
       
+      card.dataset.preview=String(preview);
       const subCount = allMenus.filter(s => s.parent_id === menu.id).length;
       const imageSrc = menuImageSrc(menu.image_url);
       let imgHtml;
       
       if (imageSrc) {
-          imgHtml = `<img src="${esc(imageSrc)}" alt="${esc(menu.name)}" decoding="async" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" onerror="this.style.background='#334155';">`;
+          imgHtml = `<img src="${esc(imageSrc)}" alt="${esc(menu.name)}" decoding="async" loading="${i<8?'eager':'lazy'}" class="w-full h-full object-cover transition-transform duration-150 group-hover:scale-110" onerror="this.style.background='#334155';">`;
       } else {
           imgHtml = `<i data-lucide="folder" class="w-12 h-12 text-slate-400 group-hover:text-cyan-400 group-hover:scale-110 transition-all duration-300"></i>`;
       }
@@ -1734,7 +1809,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
           <div class="flex-1 bg-slate-700/50 flex items-center justify-center overflow-hidden relative">
             ${restrictedIcon}
             ${imgHtml}
-            ${isAdmin ? `<button class="edit-btn absolute top-2 right-2 bg-slate-900/90 hover:bg-cyan-600/90 rounded-md p-1.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-all z-10 shadow-lg"><i data-lucide="edit" class="w-3.5 h-3.5 text-slate-200"></i></button>` : ''}
+            ${isAdmin&&!preview ? `<button class="edit-btn absolute top-2 right-2 bg-slate-900/90 hover:bg-cyan-600/90 rounded-md p-1.5 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-all z-10 shadow-lg"><i data-lucide="edit" class="w-3.5 h-3.5 text-slate-200"></i></button>` : ''}
           </div>
           <div class="p-1.5 sm:p-2 text-center h-10 sm:h-11 flex items-center justify-center">
             <p class="text-slate-200 group-hover:text-cyan-300 font-medium text-[10px] sm:text-xs line-clamp-2 leading-[1.2] transition-colors">${esc(menu.name)}</p>
@@ -1744,6 +1819,9 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       if(card._menuMarkup!==cardHtml){card.innerHTML=cardHtml;card._menuMarkup=cardHtml;}
        if(grid.children[i]!==card)grid.insertBefore(card,grid.children[i]||null);
        card.onclick = (e) => {
+        if(!subscriptionGate.isActive())return;
+        if(preview){if(!isDataInitialized&&isAdmin&&currentUser){pendingMenuTap={id:menu.__backendId,generation:dataGeneration};status.textContent='Checking selected menu access…';}return;}
+        if(!isDataInitialized)return;
         if (e.target.closest('.edit-btn')) { openEdit(menu); return; }
         if(!checkAccess(menu)) return;
 
@@ -1760,7 +1838,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }
 
   function openSubmenu(parent, fromPopState = false) {
-    if(!checkAccess(parent))return;
+    if(!subscriptionGate.isActive()||!isDataInitialized||!checkAccess(parent))return;
     if (!fromPopState) history.pushState({ view: 'submenu', parentId: parent.id }, '');
     
     currentView = 'submenu';
@@ -1780,7 +1858,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
       let renderImg;
       
       if (imageSrc) {
-          renderImg = `<img src="${esc(imageSrc)}" alt="${esc(s.name)}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110" onerror="this.style.background='#475569';">`;
+          renderImg = `<img src="${esc(imageSrc)}" alt="${esc(s.name)}" class="w-full h-full object-cover transition-transform duration-150 group-hover:scale-110" onerror="this.style.background='#475569';">`;
       } else {
           renderImg = `<i data-lucide="file" class="w-12 h-12 text-slate-400 group-hover:text-cyan-400 group-hover:scale-110 transition-all duration-300"></i>`;
       }
@@ -1875,7 +1953,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   }
 
   function openEdit(item) { openModal(item); }
-  document.getElementById('btn-add').onclick = () => openModal();
+  document.getElementById('btn-add').onclick = () => {if(isAdmin&&isDataInitialized&&subscriptionGate.isActive())openModal();};
   document.getElementById('modal-close').onclick = () => history.back();
   document.getElementById('modal').onclick = (e) => { if (e.target === e.currentTarget) history.back(); };
 
@@ -1988,7 +2066,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   gaRenderIcons();
   
 // GA_LIVE_RELEASE_V1: reload only from this application's verified safe state.
-window.gaReleaseSafeToReload=(visible)=>{try{return !!(!!currentUser&&currentView==='dashboard'&&isDataInitialized&&!gaVisualPreview&&!gaReturning&&!sessionChecking&&!registering&&!menuSaving&&!menuImageBusy&&!savingSettings&&!Object.values(imageState).some(x=>x.busy)&&visible('app')&&['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay','settings-dialog','central-master-dialog'].every(x=>!visible(x)))}catch(_){return false}};
+window.gaReleaseSafeToReload=(visible)=>{try{return !!(!!currentUser&&currentView==='dashboard'&&isDataInitialized&&subscriptionGate.isActive()&&!gaReturning&&!sessionChecking&&!registering&&!menuSaving&&!menuImageBusy&&!savingSettings&&!Object.values(imageState).some(x=>x.busy)&&visible('app')&&['modal','users-modal','positions-modal','edit-user-modal','submenu-overlay','settings-dialog','central-master-dialog'].every(x=>!visible(x)))}catch(_){return false}};
 </script>
 <script id="ga-live-release-v1">
 /* GA_LIVE_RELEASE_V1: public release check, no user data access. */
@@ -1999,7 +2077,7 @@ window.gaReleaseSafeToReload=(visible)=>{try{return !!(!!currentUser&&currentVie
  let baseline=null,pending=null,candidate=null,candidateAt=0,checking=false,lastCheck=0,lastActivity=Date.now(),reloading=false,notice=null,printing=false;
  const releaseId=document.querySelector('meta[name="ga-release-id"]')?.content||'';
  const attemptKey='ga-release-attempt-v2:'+location.pathname.replace(/index\.html$/,'');
- const interval=30000,idle=15000;
+ const interval=60000,idle=15000;
  function visible(id){const e=typeof id==='string'?document.getElementById(id):id;return !!(e&&e.getClientRects().length&&getComputedStyle(e).visibility!=='hidden'&&getComputedStyle(e).display!=='none'&&!e.closest('[hidden],.hidden,.hidden-element,[aria-hidden="true"]')&&(e.tagName!=='DIALOG'||e.open))}
  function blocked(){
    if(document.visibilityState!=='visible'||navigator.onLine===false||printing||Date.now()-lastActivity<idle)return true;
@@ -2046,7 +2124,7 @@ window.gaReleaseSafeToReload=(visible)=>{try{return !!(!!currentUser&&currentVie
    }finally{clearTimeout(timer)}
  }
  async function check(force=false){
-   if(checking||reloading||document.visibilityState!=='visible'||navigator.onLine===false)return;
+   if(checking||reloading||document.visibilityState!=='visible'||navigator.onLine===false||typeof window.gaReleaseSafeToReload!=='function'||!window.gaReleaseSafeToReload(visible))return;
    const now=Date.now();if(now-lastCheck<(force?10000:interval-1000))return;
    checking=true;lastCheck=now;
    try{
@@ -2073,8 +2151,7 @@ window.gaReleaseSafeToReload=(visible)=>{try{return !!(!!currentUser&&currentVie
  void check(true);
 })();
 </script>
-<script src="./airport-format.js?v=ga-20261228"></script>
-<script type="module" src="./location-register-admin.js?v=ga-20261228"></script>
+
 </body>
 </html>
 
